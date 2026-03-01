@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Haushaltsbuch</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #0f0f0f;
+  --surface:  #181818;
+  --surface2: #222222;
+  --border:   #2e2e2e;
+  --border2:  #3a3a3a;
+  --text:     #e8e4dc;
+  --text2:    #8a8680;
+  --text3:    #4a4845;
+  --plus:     #7ab58a;
+  --minus:    #c47a72;
+  --gold:     #c9a96e;
+  --blue:     #6a8fa8;
+  --radius:   6px;
+  --mono:     'DM Mono', monospace;
+  --serif:    'Cormorant Garamond', serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  min-height: 100vh;
+  padding-bottom: 80px;
+}
+
+/* ── HEADER ── */
+.app-header {
+  padding: 24px 20px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: baseline; justify-content: space-between;
+}
+.app-title {
+  font-family: var(--serif);
+  font-size: 1.8em; font-weight: 300;
+  letter-spacing: 0.05em; color: var(--text);
+}
+.app-date { color: var(--text3); font-size: 0.85em; }
+
+/* ── BOTTOM NAV ── */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex; z-index: 100;
+}
+.nav-btn {
+  flex: 1; padding: 10px 4px 12px;
+  border: none; background: none;
+  color: var(--text3); cursor: pointer;
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 4px;
+  transition: color 0.2s;
+  min-height: 54px;
+}
+.nav-btn .nav-icon { font-size: 16px; }
+.nav-btn.active { color: var(--gold); }
+
+/* ── TABS ── */
+.tab { display: none; padding: 0 16px; }
+.tab.active { display: block; }
+
+/* ── SECTION ── */
+.section { margin: 16px 0; }
+.section-title {
+  font-family: var(--serif); font-style: italic;
+  font-size: 1.1em; color: var(--text2);
+  margin-bottom: 10px; padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── KONTEN KARTEN ── */
+.accounts-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 8px; margin-bottom: 16px;
+}
+.account-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 12px;
+  cursor: pointer; transition: border-color 0.2s;
+}
+.account-card:active { border-color: var(--gold); }
+.account-card.selected { border-color: var(--gold); }
+.account-name {
+  font-size: 0.8em; color: var(--text2);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  margin-bottom: 6px;
+}
+.account-balance {
+  font-family: var(--serif); font-size: 1.5em;
+  font-weight: 300;
+}
+.account-balance.positive { color: var(--plus); }
+.account-balance.negative { color: var(--minus); }
+.account-balance.neutral  { color: var(--text); }
+
+.total-card {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  padding: 16px; margin-bottom: 16px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.total-label {
+  font-family: var(--serif); font-style: italic;
+  font-size: 1em; color: var(--text2);
+}
+.total-value {
+  font-family: var(--serif); font-size: 2em; font-weight: 300;
+}
+
+/* ── QUICK ADD ── */
+.quick-add {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px; margin-bottom: 16px;
+}
+.quick-add-title {
+  font-size: 0.8em; color: var(--text2);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  margin-bottom: 12px;
+}
+.type-toggle {
+  display: flex; gap: 8px; margin-bottom: 12px;
+}
+.type-btn {
+  flex: 1; padding: 10px;
+  border: 1px solid var(--border);
+  background: none; color: var(--text2);
+  border-radius: var(--radius); cursor: pointer;
+  font-family: var(--mono); font-size: 0.85em;
+  letter-spacing: 0.06em; transition: all 0.2s;
+  min-height: 44px;
+}
+.type-btn.income.active  { background: var(--plus);  color: #0f0f0f; border-color: var(--plus); }
+.type-btn.expense.active { background: var(--minus); color: #0f0f0f; border-color: var(--minus); }
+
+.form-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.form-input {
+  flex: 1; padding: 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text); font-family: var(--mono);
+  font-size: 14px; /* prevent iOS zoom */
+  outline: none; transition: border-color 0.2s;
+  min-height: 44px;
+}
+.form-input:focus { border-color: var(--gold); }
+.form-input::placeholder { color: var(--text3); }
+.form-select {
+  padding: 12px 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text); font-family: var(--mono);
+  font-size: 13px; outline: none;
+  min-height: 44px; cursor: pointer;
+}
+.form-select:focus { border-color: var(--gold); }
+.submit-btn {
+  width: 100%; padding: 14px;
+  background: var(--gold); color: #0f0f0f;
+  border: none; border-radius: var(--radius);
+  font-family: var(--mono); font-size: 0.9em;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  cursor: pointer; min-height: 48px;
+  transition: opacity 0.2s;
+}
+.submit-btn:active { opacity: 0.8; }
+
+/* ── TRANSAKTIONEN ── */
+.transaction-item {
+  display: flex; align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+}
+.transaction-item:last-child { border-bottom: none; }
+.tx-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  flex-shrink: 0;
+}
+.tx-dot.income  { background: var(--plus); }
+.tx-dot.expense { background: var(--minus); }
+.tx-info { flex: 1; min-width: 0; }
+.tx-desc {
+  color: var(--text); font-size: 0.95em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tx-meta { color: var(--text3); font-size: 0.78em; margin-top: 2px; }
+.tx-amount {
+  font-family: var(--serif); font-size: 1.2em; font-weight: 300;
+  flex-shrink: 0;
+}
+.tx-amount.income  { color: var(--plus); }
+.tx-amount.expense { color: var(--minus); }
+.tx-delete {
+  background: none; border: none; color: var(--text3);
+  cursor: pointer; padding: 8px; font-size: 1em;
+  min-width: 36px; min-height: 36px;
+  transition: color 0.2s;
+}
+.tx-delete:active { color: var(--minus); }
+
+/* ── FILTER BAR ── */
+.filter-bar {
+  display: flex; gap: 8px; margin-bottom: 12px;
+  overflow-x: auto; padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.filter-bar::-webkit-scrollbar { display: none; }
+.filter-chip {
+  padding: 6px 14px; border-radius: 20px;
+  border: 1px solid var(--border);
+  background: none; color: var(--text2);
+  font-family: var(--mono); font-size: 0.78em;
+  letter-spacing: 0.06em; white-space: nowrap;
+  cursor: pointer; transition: all 0.2s;
+  min-height: 34px;
+}
+.filter-chip.active {
+  background: var(--surface2);
+  border-color: var(--gold); color: var(--gold);
+}
+
+/* ── AUSWERTUNG ── */
+.stat-row {
+  display: flex; justify-content: space-between;
+  align-items: center; padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.stat-row:last-child { border-bottom: none; }
+.stat-label { color: var(--text2); font-size: 0.9em; }
+.stat-value {
+  font-family: var(--serif); font-size: 1.2em; font-weight: 300;
+}
+
+.bar-chart { margin: 16px 0; }
+.bar-item { margin-bottom: 10px; }
+.bar-header {
+  display: flex; justify-content: space-between;
+  margin-bottom: 4px; font-size: 0.82em;
+}
+.bar-label { color: var(--text2); }
+.bar-value { color: var(--text); font-family: var(--serif); }
+.bar-track {
+  height: 4px; background: var(--surface2);
+  border-radius: 2px; overflow: hidden;
+}
+.bar-fill {
+  height: 100%; border-radius: 2px;
+  transition: width 0.6s ease;
+}
+
+/* ── PLANUNG ── */
+.plan-toggle {
+  display: flex; gap: 8px; margin-bottom: 16px;
+}
+.plan-btn {
+  flex: 1; padding: 10px;
+  border: 1px solid var(--border);
+  background: none; color: var(--text2);
+  border-radius: var(--radius); cursor: pointer;
+  font-family: var(--mono); font-size: 0.82em;
+  letter-spacing: 0.06em; transition: all 0.2s;
+  min-height: 44px;
+}
+.plan-btn.active { border-color: var(--blue); color: var(--blue); }
+
+.plan-deviation {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.8em;
+}
+.deviation-badge {
+  padding: 2px 8px; border-radius: 10px;
+  font-size: 0.85em;
+}
+.deviation-badge.over  { background: rgba(196,122,114,0.2); color: var(--minus); }
+.deviation-badge.under { background: rgba(122,181,138,0.2); color: var(--plus); }
+.deviation-badge.ok    { background: rgba(201,169,110,0.15); color: var(--gold); }
+
+.plan-visible { }
+.plan-hidden { display: none; }
+
+/* ── EINKAUFSLISTE ── */
+.shopping-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--border);
+}
+.shopping-item:last-child { border-bottom: none; }
+.shop-check {
+  width: 20px; height: 20px; border-radius: 4px;
+  border: 1.5px solid var(--border2);
+  background: none; cursor: pointer; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--plus); font-size: 0.9em;
+  min-width: 36px; min-height: 36px;
+  transition: all 0.2s;
+}
+.shop-check.checked { background: var(--plus); border-color: var(--plus); color: #0f0f0f; }
+.shop-text { flex: 1; }
+.shop-name { font-size: 0.95em; }
+.shop-name.checked { text-decoration: line-through; color: var(--text3); }
+.shop-cat { font-size: 0.78em; color: var(--text3); margin-top: 2px; }
+.shop-price { font-family: var(--serif); color: var(--text2); font-size: 1em; }
+.shop-delete {
+  background: none; border: none; color: var(--text3);
+  cursor: pointer; padding: 8px; font-size: 1em;
+  min-width: 36px; min-height: 36px;
+}
+
+.shop-total {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px; margin-top: 12px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.shop-total-label { color: var(--text2); font-size: 0.85em; }
+.shop-total-value { font-family: var(--serif); font-size: 1.3em; color: var(--gold); }
+
+/* ── EINSTELLUNGEN ── */
+.settings-section { margin-bottom: 20px; }
+.settings-title {
+  font-family: var(--serif); font-style: italic;
+  color: var(--text2); font-size: 1em;
+  margin-bottom: 10px; padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.setting-item {
+  display: flex; justify-content: space-between;
+  align-items: center; padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.setting-item:last-child { border-bottom: none; }
+.setting-label { color: var(--text); font-size: 0.9em; }
+.setting-sub { color: var(--text3); font-size: 0.78em; margin-top: 2px; }
+.setting-action {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  background: none; color: var(--text2);
+  border-radius: var(--radius); cursor: pointer;
+  font-family: var(--mono); font-size: 0.78em;
+  min-height: 36px; transition: all 0.2s;
+}
+.setting-action:active { border-color: var(--gold); color: var(--gold); }
+.setting-action.danger { color: var(--minus); border-color: var(--minus); }
+
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tag {
+  padding: 5px 12px; border-radius: 14px;
+  border: 1px solid var(--border);
+  font-size: 0.78em; color: var(--text2);
+  display: flex; align-items: center; gap: 6px;
+  background: var(--surface);
+}
+.tag-del {
+  background: none; border: none; color: var(--text3);
+  cursor: pointer; padding: 0; font-size: 1em; line-height: 1;
+}
+
+.add-tag-row { display: flex; gap: 8px; margin-top: 10px; }
+
+/* ── MODAL ── */
+.modal {
+  display: none; position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,0.8);
+  align-items: flex-end; justify-content: center;
+  padding: 0;
+}
+.modal.show { display: flex; }
+.modal-card {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  padding: 24px 20px 36px;
+  width: 100%; max-height: 85vh; overflow-y: auto;
+  animation: slideUp 0.25s ease;
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.modal-header {
+  display: flex; justify-content: space-between;
+  align-items: center; margin-bottom: 20px;
+}
+.modal-title {
+  font-family: var(--serif); font-size: 1.3em; font-weight: 300;
+}
+.modal-close {
+  background: none; border: none; color: var(--text3);
+  font-size: 1.5em; cursor: pointer;
+  min-width: 44px; min-height: 44px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.empty-state {
+  text-align: center; padding: 40px 20px;
+  color: var(--text3); font-family: var(--serif);
+  font-style: italic; font-size: 1.1em;
+  line-height: 1.8;
+}
+
+/* mini chart */
+.mini-donut { 
+  display: flex; gap: 8px; align-items: center;
+  flex-wrap: wrap; margin: 10px 0;
+}
+.donut-item {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 0.78em; color: var(--text2);
+}
+.donut-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+</style>
+  <!-- PWA -->
+  <meta name="theme-color" content="#0f0f0f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Haushaltsbuch">
+  <link rel="manifest" href="data:application/json,{
+    %22name%22:%22Haushaltsbuch%22,
+    %22short_name%22:%22Haushalt%22,
+    %22start_url%22:%22.%22,
+    %22display%22:%22standalone%22,
+    %22background_color%22:%22%230f0f0f%22,
+    %22theme_color%22:%22%230f0f0f%22,
+    %22icons%22:[{%22src%22:%22data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%230f0f0f'/%3E%3Ctext y='.9em' font-size='80'%3E💰%3C/text%3E%3C/svg%3E%22,%22sizes%22:%22any%22,%22type%22:%22image/svg+xml%22}]
+  }">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-title">Haushaltsbuch</div>
+  <div class="app-date" id="headerDate"></div>
+</header>
+
+<!-- ── TAB: ÜBERSICHT ── -->
+<div id="tab-overview" class="tab active">
+  <div style="padding: 16px 0 0">
+
+    <div class="total-card">
+      <div>
+        <div class="total-label">Gesamtvermögen</div>
+        <div style="color:var(--text3);font-size:0.78em;margin-top:2px">alle Konten</div>
+      </div>
+      <div class="total-value" id="totalBalance">€ 0,00</div>
+    </div>
+
+    <div class="accounts-grid" id="accountsGrid"></div>
+
+    <div class="section">
+      <div class="section-title">Letzte Transaktionen</div>
+      <div id="recentTransactions"></div>
+    </div>
+
+    <div class="section">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="section-title" style="margin-bottom:0;border:none">Diesen Monat</div>
+        <div class="plan-deviation" id="planDeviationBadge"></div>
+      </div>
+      <div id="monthStats"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── TAB: BUCHUNGEN ── -->
+<div id="tab-transactions" class="tab">
+  <div style="padding: 16px 0 0">
+
+    <div class="quick-add">
+      <div class="quick-add-title">Neue Buchung</div>
+      <div class="type-toggle">
+        <button class="type-btn expense active" id="typeExpense" onclick="setType('expense')">− Ausgabe</button>
+        <button class="type-btn income" id="typeIncome" onclick="setType('income')">+ Einnahme</button>
+      </div>
+      <div class="form-row">
+        <input class="form-input" id="txAmount" type="number" placeholder="0,00" step="0.01" inputmode="decimal" style="max-width:110px">
+        <input class="form-input" id="txDesc" type="text" placeholder="Beschreibung…">
+      </div>
+      <div class="form-row">
+        <select class="form-select" id="txCategory" style="flex:1"></select>
+        <select class="form-select" id="txAccount" style="flex:1"></select>
+      </div>
+      <input class="form-input" id="txDate" type="date" style="width:100%;margin-bottom:8px">
+      <button class="submit-btn" onclick="addTransaction()">Buchen</button>
+    </div>
+
+    <div class="filter-bar" id="filterBar"></div>
+
+    <div id="transactionList"></div>
+
+  </div>
+</div>
+
+<!-- ── TAB: PLANUNG ── -->
+<div id="tab-planning" class="tab">
+  <div style="padding: 16px 0 0">
+
+    <div class="plan-toggle">
+      <button class="plan-btn active" id="planWeek" onclick="setPlanMode('week')">Woche</button>
+      <button class="plan-btn" id="planMonth" onclick="setPlanMode('month')">Monat</button>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div class="section-title" style="margin-bottom:0;border:none">Budgetplan</div>
+      <button class="setting-action" onclick="togglePlanVisibility()">
+        <span id="planToggleLabel">Abweichung zeigen</span>
+      </button>
+    </div>
+
+    <div id="planContent"></div>
+    <div style="margin-top:16px">
+      <button class="submit-btn" style="background:var(--blue);color:#0f0f0f" onclick="showAddPlanModal()">+ Budget hinzufügen</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── TAB: EINKAUF ── -->
+<div id="tab-shopping" class="tab">
+  <div style="padding: 16px 0 0">
+
+    <div class="quick-add">
+      <div class="quick-add-title">Artikel hinzufügen</div>
+      <div class="form-row">
+        <input class="form-input" id="shopName" type="text" placeholder="Artikel…" style="flex:2">
+        <input class="form-input" id="shopPrice" type="number" placeholder="€" step="0.01" inputmode="decimal" style="max-width:80px">
+      </div>
+      <div class="form-row">
+        <input class="form-input" id="shopCat" type="text" placeholder="Kategorie (optional)">
+        <button class="submit-btn" style="flex:0 0 auto;width:auto;padding:12px 20px" onclick="addShoppingItem()">+</button>
+      </div>
+    </div>
+
+    <div id="shoppingList"></div>
+
+    <div class="shop-total">
+      <div class="shop-total-label">Geschätzte Summe</div>
+      <div class="shop-total-value" id="shopTotal">€ 0,00</div>
+    </div>
+
+    <button class="submit-btn" style="margin-top:12px;background:var(--minus)" onclick="clearCheckedItems()">Erledigte entfernen</button>
+
+  </div>
+</div>
+
+<!-- ── TAB: AUSWERTUNG ── -->
+<div id="tab-analytics" class="tab">
+  <div style="padding: 16px 0 0">
+    <div class="section">
+      <div class="section-title">Monatsübersicht</div>
+      <div id="analyticsMonth"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">Ausgaben nach Kategorie</div>
+      <div class="bar-chart" id="categoryChart"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">6-Monats-Verlauf</div>
+      <div class="bar-chart" id="monthlyChart"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TAB: EINSTELLUNGEN ── -->
+<div id="tab-settings" class="tab">
+  <div style="padding: 16px 0 0">
+
+    <div class="settings-section">
+      <div class="settings-title">Konten</div>
+      <div id="accountsList"></div>
+      <button class="submit-btn" style="margin-top:12px" onclick="showAddAccountModal()">+ Konto hinzufügen</button>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-title">Kategorien — Ausgaben</div>
+      <div class="tag-list" id="expenseCategoryList"></div>
+      <div class="add-tag-row">
+        <input class="form-input" id="newExpenseCat" placeholder="Neue Kategorie…">
+        <button class="setting-action" onclick="addCategory('expense')">+</button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-title">Kategorien — Einnahmen</div>
+      <div class="tag-list" id="incomeCategoryList"></div>
+      <div class="add-tag-row">
+        <input class="form-input" id="newIncomeCat" placeholder="Neue Kategorie…">
+        <button class="setting-action" onclick="addCategory('income')">+</button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-title">Daten</div>
+      <div class="setting-item">
+        <div>
+          <div class="setting-label">Daten exportieren</div>
+          <div class="setting-sub">JSON-Datei herunterladen</div>
+        </div>
+        <button class="setting-action" onclick="exportData()">Export</button>
+      </div>
+      <div class="setting-item">
+        <div>
+          <div class="setting-label">Alle Daten löschen</div>
+          <div class="setting-sub">Kann nicht rückgängig gemacht werden</div>
+        </div>
+        <button class="setting-action danger" onclick="clearAllData()">Löschen</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── BOTTOM NAV ── -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="nav-overview" onclick="switchTab('overview')">
+    <span class="nav-icon">◈</span>Übersicht
+  </button>
+  <button class="nav-btn" id="nav-transactions" onclick="switchTab('transactions')">
+    <span class="nav-icon">↕</span>Buchungen
+  </button>
+  <button class="nav-btn" id="nav-planning" onclick="switchTab('planning')">
+    <span class="nav-icon">◎</span>Planung
+  </button>
+  <button class="nav-btn" id="nav-shopping" onclick="switchTab('shopping')">
+    <span class="nav-icon">◻</span>Einkauf
+  </button>
+  <button class="nav-btn" id="nav-analytics" onclick="switchTab('analytics')">
+    <span class="nav-icon">▦</span>Auswertung
+  </button>
+  <button class="nav-btn" id="nav-settings" onclick="switchTab('settings')">
+    <span class="nav-icon">⊙</span>Einst.
+  </button>
+</nav>
+
+
+<!-- EDIT ACCOUNT MODAL -->
+<div id="modalEditAccount" class="modal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">Konto bearbeiten</div>
+      <button class="modal-close" onclick="closeModal('modalEditAccount')">×</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <input class="form-input" id="editAccountName" placeholder="Kontoname…">
+      <input class="form-input" id="editAccountBalance" type="number" placeholder="Startsaldo (€)" step="0.01" inputmode="decimal">
+      <select class="form-select" id="editAccountType" style="width:100%">
+        <option value="checking">Girokonto</option>
+        <option value="savings">Sparkonto</option>
+        <option value="credit">Kreditkarte</option>
+        <option value="loan">Kredit</option>
+        <option value="cash">Bar</option>
+      </select>
+      <button class="submit-btn" onclick="saveEditedAccount()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div id="modalAddAccount" class="modal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">Konto hinzufügen</div>
+      <button class="modal-close" onclick="closeModal('modalAddAccount')">×</button>
+    </div>
+    <div class="form-row" style="flex-direction:column;gap:10px">
+      <input class="form-input" id="newAccountName" placeholder="Kontoname…">
+      <input class="form-input" id="newAccountBalance" type="number" placeholder="Startsaldo (€)" step="0.01" inputmode="decimal">
+      <select class="form-select" id="newAccountType" style="width:100%">
+        <option value="checking">Girokonto</option>
+        <option value="savings">Sparkonto</option>
+        <option value="credit">Kreditkarte</option>
+        <option value="loan">Kredit</option>
+        <option value="cash">Bar</option>
+      </select>
+      <button class="submit-btn" onclick="addAccount()">Konto erstellen</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalAddPlan" class="modal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">Budget planen</div>
+      <button class="modal-close" onclick="closeModal('modalAddPlan')">×</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <select class="form-select" id="planCategory" style="width:100%"></select>
+      <input class="form-input" id="planAmount" type="number" placeholder="Budget (€)" step="1" inputmode="numeric">
+      <button class="submit-btn" onclick="addPlan()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── FARBEN FÜR KATEGORIEN ───────────────────────────────────────────────
+const CAT_COLORS = [
+  '#c9a96e','#7ab58a','#6a8fa8','#c47a72','#8878b0',
+  '#c4a86a','#6aaa8a','#a88a6a','#7a9a6a','#8a7ab0'
+];
+
+// ─── STATE ──────────────────────────────────────────────────────────────
+let data = {
+  accounts: [],
+  transactions: [],
+  categories: {
+    expense: ['Lebensmittel','Miete','Transport','Gesundheit','Freizeit','Kleidung','Abo','Restaurant','Sonstiges'],
+    income:  ['Gehalt','Freelance','Rückzahlung','Sonstiges']
+  },
+  plans: [],
+  shopping: [],
+  planMode: 'month',
+  planVisible: false
+};
+
+
+let editingAccountId = null;
+
+function showEditAccountModal(btn) {
+  const id  = btn.dataset.id;
+  const acc = data.accounts.find(a => a.id === id);
+  if (!acc) return;
+  editingAccountId = id;
+  document.getElementById('editAccountName').value    = acc.name;
+  document.getElementById('editAccountBalance').value = acc.startBalance;
+  document.getElementById('editAccountType').value    = acc.type;
+  document.getElementById('modalEditAccount').classList.add('show');
+}
+
+function saveEditedAccount() {
+  const name    = document.getElementById('editAccountName').value.trim();
+  const balance = parseFloat(document.getElementById('editAccountBalance').value);
+  const type    = document.getElementById('editAccountType').value;
+  if (!name) { alert('Bitte Namen eingeben'); return; }
+  if (isNaN(balance)) { alert('Bitte gültigen Betrag eingeben'); return; }
+  const acc = data.accounts.find(a => a.id === editingAccountId);
+  if (!acc) return;
+  acc.name         = name;
+  acc.startBalance = balance;
+  acc.type         = type;
+  saveData();
+  closeModal('modalEditAccount');
+  renderAll();
+  renderSettings();
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────
+function init() {
+  loadData();
+  if (!data.accounts.length) {
+    // Demo-Konten
+    data.accounts = [
+      { id: uid(), name: 'Konto', type: 'checking', startBalance: 17 },
+      { id: uid(), name: 'Sparkonto', type: 'savings', startBalance: 2349 },
+      { id: uid(), name: 'Kreditkarte', type: 'credit', startBalance: -312 },
+      { id: uid(), name: 'Kredit', type: 'loan', startBalance: -16500 },
+    ];
+    saveData();
+  }
+  document.getElementById('headerDate').textContent =
+    new Date().toLocaleDateString('de-AT', { weekday:'short', day:'numeric', month:'long', year:'numeric' });
+  document.getElementById('txDate').value = today();
+  renderAll();
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+function today() { return new Date().toISOString().split('T')[0]; }
+function fmt(n) {
+  const abs = Math.abs(n);
+  const str = abs.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  return (n < 0 ? '−' : '') + '€\u00a0' + str;
+}
+function fmtAbs(n) {
+  return '€\u00a0' + Math.abs(n).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+}
+
+function loadData() {
+  try {
+    const s = localStorage.getItem('haushaltsbuch');
+    if (s) data = { ...data, ...JSON.parse(s) };
+  } catch(e) {}
+}
+function saveData() {
+  localStorage.setItem('haushaltsbuch', JSON.stringify(data));
+}
+
+// ─── TAB NAVIGATION ──────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  if (name === 'transactions') renderTransactions();
+  if (name === 'analytics')    renderAnalytics();
+  if (name === 'planning')     renderPlanning();
+  if (name === 'shopping')     renderShopping();
+  if (name === 'settings')     renderSettings();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ─── RENDER ALL ──────────────────────────────────────────────────────────
+function renderAll() {
+  renderOverview();
+  populateSelects();
+}
+
+// ─── KONTEN SALDO ─────────────────────────────────────────────────────────
+function getAccountBalance(accountId) {
+  const acc = data.accounts.find(a => a.id === accountId);
+  if (!acc) return 0;
+  const txSum = data.transactions
+    .filter(t => t.accountId === accountId)
+    .reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+  return acc.startBalance + txSum;
+}
+
+function getTotalBalance() {
+  return data.accounts.reduce((s, a) => s + getAccountBalance(a.id), 0);
+}
+
+// ─── OVERVIEW ────────────────────────────────────────────────────────────
+function renderOverview() {
+  const total = getTotalBalance();
+  const el = document.getElementById('totalBalance');
+  el.textContent = fmt(total);
+  el.className = 'total-value ' + (total >= 0 ? 'positive' : 'negative');
+
+  // Konten
+  const grid = document.getElementById('accountsGrid');
+  grid.innerHTML = data.accounts.map(acc => {
+    const bal = getAccountBalance(acc.id);
+    return `<div class="account-card">
+      <div class="account-name">${acc.name}</div>
+      <div class="account-balance ${bal >= 0 ? 'positive' : 'negative'}">${fmt(bal)}</div>
+    </div>`;
+  }).join('') || '<div style="color:var(--text3);font-size:0.85em;grid-column:1/-1">Noch keine Konten — unter Einstellungen erstellen.</div>';
+
+  // Letzte 5 Transaktionen
+  const recent = [...data.transactions].sort((a,b) => b.date.localeCompare(a.date)).slice(0,5);
+  document.getElementById('recentTransactions').innerHTML = recent.length
+    ? recent.map(tx => txHTML(tx)).join('')
+    : '<div class="empty-state">Noch keine Buchungen</div>';
+
+  // Monatsstatistik
+  const now = new Date();
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  const monthTx = data.transactions.filter(t => t.date.startsWith(monthKey));
+  const income  = monthTx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const expense = monthTx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const balance = income - expense;
+
+  document.getElementById('monthStats').innerHTML = `
+    <div class="stat-row">
+      <div class="stat-label">Einnahmen</div>
+      <div class="stat-value" style="color:var(--plus)">${fmt(income)}</div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-label">Ausgaben</div>
+      <div class="stat-value" style="color:var(--minus)">${fmt(expense)}</div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-label">Bilanz</div>
+      <div class="stat-value" style="color:${balance>=0?'var(--plus)':'var(--minus)'}">${fmt(balance)}</div>
+    </div>`;
+
+  // Plan-Abweichung Badge
+  const totalBudget = data.plans.reduce((s,p) => s + (p.mode === data.planMode ? p.amount : 0), 0);
+  const planBadge = document.getElementById('planDeviationBadge');
+  if (totalBudget > 0) {
+    const diff = totalBudget - expense;
+    const pct  = Math.round(Math.abs(diff) / totalBudget * 100);
+    planBadge.innerHTML = diff >= 0
+      ? `<span class="deviation-badge ok">im Budget (${pct}% frei)</span>`
+      : `<span class="deviation-badge over">${pct}% über Budget</span>`;
+  } else {
+    planBadge.innerHTML = '';
+  }
+}
+
+function txHTML(tx) {
+  const acc = data.accounts.find(a => a.id === tx.accountId);
+  return `<div class="transaction-item">
+    <div class="tx-dot ${tx.type}"></div>
+    <div class="tx-info">
+      <div class="tx-desc">${tx.desc || tx.category}</div>
+      <div class="tx-meta">${tx.date} · ${tx.category}${acc ? ' · ' + acc.name : ''}</div>
+    </div>
+    <div class="tx-amount ${tx.type}">${tx.type==='income'?'+':'−'}${fmtAbs(tx.amount)}</div>
+    <button class="tx-delete" data-id="${tx.id}" onclick="deleteTransaction(this)">×</button>
+  </div>`;
+}
+
+// ─── BUCHUNGEN ────────────────────────────────────────────────────────────
+let currentType = 'expense';
+let activeFilter = 'all';
+
+function setType(type) {
+  currentType = type;
+  document.getElementById('typeExpense').classList.toggle('active', type === 'expense');
+  document.getElementById('typeIncome').classList.toggle('active', type === 'income');
+  populateSelects();
+}
+
+function populateSelects() {
+  const catSel = document.getElementById('txCategory');
+  const cats = data.categories[currentType] || [];
+  catSel.innerHTML = cats.map(c => `<option>${c}</option>`).join('');
+
+  const accSel = document.getElementById('txAccount');
+  accSel.innerHTML = data.accounts.map(a =>
+    `<option value="${a.id}">${a.name}</option>`
+  ).join('');
+
+  const planCatSel = document.getElementById('planCategory');
+  if (planCatSel) {
+    planCatSel.innerHTML = data.categories.expense.map(c => `<option>${c}</option>`).join('');
+  }
+}
+
+function addTransaction() {
+  const amount = parseFloat(document.getElementById('txAmount').value);
+  const desc   = document.getElementById('txDesc').value.trim();
+  const cat    = document.getElementById('txCategory').value;
+  const accId  = document.getElementById('txAccount').value;
+  const date   = document.getElementById('txDate').value || today();
+
+  if (!amount || amount <= 0) { alert('Bitte Betrag eingeben'); return; }
+  if (!accId) { alert('Bitte Konto wählen'); return; }
+
+  data.transactions.push({ id: uid(), type: currentType, amount, desc, category: cat, accountId: accId, date });
+  saveData();
+
+  document.getElementById('txAmount').value = '';
+  document.getElementById('txDesc').value = '';
+
+  renderAll();
+  renderTransactions();
+}
+
+function deleteTransaction(btn) {
+  const id = btn.dataset.id;
+  if (!confirm('Buchung löschen?')) return;
+  data.transactions = data.transactions.filter(t => t.id !== id);
+  saveData(); renderAll(); renderTransactions();
+}
+
+function renderTransactions() {
+  // Filter bar
+  const filterBar = document.getElementById('filterBar');
+  const filters = ['all', ...data.categories.expense, ...data.categories.income];
+  filterBar.innerHTML = filters.slice(0, 12).map(f =>
+    `<button class="filter-chip ${f===activeFilter?'active':''}" onclick="setFilter('${f}')">${f==='all'?'Alle':f}</button>`
+  ).join('');
+
+  let txs = [...data.transactions].sort((a,b) => b.date.localeCompare(a.date));
+  if (activeFilter !== 'all') txs = txs.filter(t => t.category === activeFilter);
+
+  const list = document.getElementById('transactionList');
+  list.innerHTML = txs.length
+    ? txs.map(tx => txHTML(tx)).join('')
+    : '<div class="empty-state">Keine Buchungen gefunden</div>';
+}
+
+function setFilter(f) {
+  activeFilter = f;
+  renderTransactions();
+}
+
+// ─── PLANUNG ──────────────────────────────────────────────────────────────
+let planMode = 'month';
+let planVisible = false;
+
+function setPlanMode(mode) {
+  planMode = mode;
+  data.planMode = mode;
+  document.getElementById('planWeek').classList.toggle('active', mode === 'week');
+  document.getElementById('planMonth').classList.toggle('active', mode === 'month');
+  renderPlanning();
+}
+
+function togglePlanVisibility() {
+  planVisible = !planVisible;
+  document.getElementById('planToggleLabel').textContent =
+    planVisible ? 'Abweichung ausblenden' : 'Abweichung zeigen';
+  renderPlanning();
+}
+
+function renderPlanning() {
+  const now = new Date();
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+
+  // Week range
+  const weekStart = new Date(now);
+  weekStart.setDate(now.getDate() - now.getDay() + 1);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 6);
+  const wsKey = weekStart.toISOString().split('T')[0];
+  const weKey = weekEnd.toISOString().split('T')[0];
+
+  const relevantTx = data.transactions.filter(t => {
+    if (planMode === 'month') return t.date.startsWith(monthKey) && t.type === 'expense';
+    return t.date >= wsKey && t.date <= weKey && t.type === 'expense';
+  });
+
+  const plans = data.plans.filter(p => p.mode === planMode);
+  const container = document.getElementById('planContent');
+
+  if (!plans.length) {
+    container.innerHTML = '<div class="empty-state">Noch kein Budget geplant.<br>Füge Kategorien mit Budgets hinzu.</div>';
+    return;
+  }
+
+  container.innerHTML = plans.map(p => {
+    const spent = relevantTx.filter(t => t.category === p.category).reduce((s,t)=>s+t.amount,0);
+    const pct   = Math.min(spent / p.amount * 100, 100);
+    const diff  = p.amount - spent;
+    const color = pct > 90 ? 'var(--minus)' : pct > 70 ? 'var(--gold)' : 'var(--plus)';
+
+    const devBadge = planVisible
+      ? `<span class="deviation-badge ${diff>=0?'under':'over'}">${diff>=0?'−'+fmtAbs(diff):'+'+fmtAbs(-diff)}</span>`
+      : '';
+
+    return `<div class="bar-item" style="margin-bottom:16px">
+      <div class="bar-header">
+        <span class="bar-label">${p.category} ${devBadge}</span>
+        <span class="bar-value">${fmtAbs(spent)} / ${fmtAbs(p.amount)}</span>
+      </div>
+      <div class="bar-track" style="height:6px">
+        <div class="bar-fill" style="width:${pct}%;background:${color}"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-top:4px">
+        <span style="font-size:0.75em;color:var(--text3)">${Math.round(pct)}% verbraucht</span>
+        <button style="background:none;border:none;color:var(--text3);font-size:0.75em;cursor:pointer" 
+          data-cat="${p.category}" data-mode="${p.mode}" onclick="deletePlan(this)">entfernen</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showAddPlanModal() {
+  populateSelects();
+  document.getElementById('planAmount').value = '';
+  document.getElementById('modalAddPlan').classList.add('show');
+}
+
+function addPlan() {
+  const cat    = document.getElementById('planCategory').value;
+  const amount = parseFloat(document.getElementById('planAmount').value);
+  if (!cat || !amount || amount <= 0) { alert('Bitte alle Felder ausfüllen'); return; }
+
+  // Update or create
+  const existing = data.plans.findIndex(p => p.category === cat && p.mode === planMode);
+  if (existing >= 0) data.plans[existing].amount = amount;
+  else data.plans.push({ id: uid(), category: cat, amount, mode: planMode });
+
+  saveData();
+  closeModal('modalAddPlan');
+  renderPlanning();
+}
+
+function deletePlan(btn) {
+  const cat  = btn.dataset.cat;
+  const mode = btn.dataset.mode;
+  data.plans = data.plans.filter(p => !(p.category === cat && p.mode === mode));
+  saveData(); renderPlanning();
+}
+
+// ─── EINKAUFSLISTE ────────────────────────────────────────────────────────
+function addShoppingItem() {
+  const name  = document.getElementById('shopName').value.trim();
+  const price = parseFloat(document.getElementById('shopPrice').value) || 0;
+  const cat   = document.getElementById('shopCat').value.trim();
+  if (!name) { alert('Bitte Artikel eingeben'); return; }
+
+  data.shopping.push({ id: uid(), name, price, cat, checked: false });
+  saveData();
+  document.getElementById('shopName').value = '';
+  document.getElementById('shopPrice').value = '';
+  document.getElementById('shopCat').value = '';
+  renderShopping();
+}
+
+function toggleShoppingItem(id) {
+  const item = data.shopping.find(s => s.id === id);
+  if (item) { item.checked = !item.checked; saveData(); renderShopping(); }
+}
+
+function deleteShoppingItem(id) {
+  data.shopping = data.shopping.filter(s => s.id !== id);
+  saveData(); renderShopping();
+}
+
+function clearCheckedItems() {
+  data.shopping = data.shopping.filter(s => !s.checked);
+  saveData(); renderShopping();
+}
+
+function renderShopping() {
+  const list = document.getElementById('shoppingList');
+  if (!data.shopping.length) {
+    list.innerHTML = '<div class="empty-state">Einkaufsliste ist leer</div>';
+    document.getElementById('shopTotal').textContent = '€ 0,00';
+    return;
+  }
+
+  // Group by category
+  const groups = {};
+  data.shopping.forEach(item => {
+    const g = item.cat || 'Sonstiges';
+    if (!groups[g]) groups[g] = [];
+    groups[g].push(item);
+  });
+
+  list.innerHTML = Object.entries(groups).map(([cat, items]) => `
+    <div style="margin-bottom:8px">
+      <div style="font-size:0.75em;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;padding:8px 0 4px">${cat}</div>
+      ${items.map(item => `
+        <div class="shopping-item">
+          <button class="shop-check ${item.checked?'checked':''}" onclick="toggleShoppingItem('${item.id}')">
+            ${item.checked?'✓':''}
+          </button>
+          <div class="shop-text">
+            <div class="shop-name ${item.checked?'checked':''}">${item.name}</div>
+          </div>
+          ${item.price ? `<div class="shop-price">${fmtAbs(item.price)}</div>` : ''}
+          <button class="shop-delete" onclick="deleteShoppingItem('${item.id}')">×</button>
+        </div>`).join('')}
+    </div>`).join('');
+
+  const total = data.shopping.filter(s=>!s.checked).reduce((s,i)=>s+i.price,0);
+  document.getElementById('shopTotal').textContent = fmtAbs(total);
+}
+
+// ─── AUSWERTUNG ──────────────────────────────────────────────────────────
+function renderAnalytics() {
+  const now = new Date();
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  const monthTx  = data.transactions.filter(t => t.date.startsWith(monthKey));
+  const income   = monthTx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const expense  = monthTx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+
+  document.getElementById('analyticsMonth').innerHTML = `
+    <div class="stat-row"><div class="stat-label">Einnahmen</div>
+      <div class="stat-value" style="color:var(--plus)">${fmt(income)}</div></div>
+    <div class="stat-row"><div class="stat-label">Ausgaben</div>
+      <div class="stat-value" style="color:var(--minus)">${fmt(expense)}</div></div>
+    <div class="stat-row"><div class="stat-label">Sparquote</div>
+      <div class="stat-value" style="color:var(--gold)">${income>0?Math.round((income-expense)/income*100):0}%</div></div>`;
+
+  // Kategorie-Chart
+  const catTotals = {};
+  monthTx.filter(t=>t.type==='expense').forEach(t => {
+    catTotals[t.category] = (catTotals[t.category]||0) + t.amount;
+  });
+  const sorted = Object.entries(catTotals).sort((a,b)=>b[1]-a[1]);
+  const maxCat = sorted[0]?.[1] || 1;
+
+  document.getElementById('categoryChart').innerHTML = sorted.length
+    ? sorted.map(([cat, val], i) => `
+      <div class="bar-item">
+        <div class="bar-header">
+          <span class="bar-label">${cat}</span>
+          <span class="bar-value">${fmt(val)}</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${val/maxCat*100}%;background:${CAT_COLORS[i%CAT_COLORS.length]}"></div>
+        </div>
+      </div>`).join('')
+    : '<div class="empty-state">Keine Ausgaben diesen Monat</div>';
+
+  // 6-Monats-Verlauf
+  const months = [];
+  for (let i=5; i>=0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    const label = d.toLocaleDateString('de-AT', { month:'short' });
+    const exp = data.transactions
+      .filter(t=>t.date.startsWith(key)&&t.type==='expense')
+      .reduce((s,t)=>s+t.amount,0);
+    months.push({ label, exp, key });
+  }
+  const maxMonth = Math.max(...months.map(m=>m.exp), 1);
+
+  document.getElementById('monthlyChart').innerHTML = months.map(m => `
+    <div class="bar-item">
+      <div class="bar-header">
+        <span class="bar-label">${m.label}</span>
+        <span class="bar-value">${fmt(m.exp)}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${m.exp/maxMonth*100}%;background:var(--minus)"></div>
+      </div>
+    </div>`).join('');
+}
+
+// ─── EINSTELLUNGEN ────────────────────────────────────────────────────────
+function renderSettings() {
+  // Konten
+  const accList = document.getElementById('accountsList');
+  accList.innerHTML = data.accounts.map(acc => {
+    const bal = getAccountBalance(acc.id);
+    return `<div class="setting-item">
+      <div style="flex:1">
+        <div class="setting-label">${acc.name}</div>
+        <div class="setting-sub">${acc.type} · Startsaldo: ${fmt(acc.startBalance)} · Aktuell: ${fmt(bal)}</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="setting-action" data-id="${acc.id}" onclick="showEditAccountModal(this)">✏️</button>
+        <button class="setting-action danger" data-id="${acc.id}" onclick="deleteAccount(this)">×</button>
+      </div>
+    </div>`;
+  }).join('') || '<div style="color:var(--text3);padding:10px 0;font-size:0.85em">Noch keine Konten</div>';
+
+  // Kategorien
+  renderCategoryTags('expense');
+  renderCategoryTags('income');
+}
+
+function renderCategoryTags(type) {
+  const id = type === 'expense' ? 'expenseCategoryList' : 'incomeCategoryList';
+  const el = document.getElementById(id);
+  el.innerHTML = data.categories[type].map(cat =>
+    `<div class="tag">${cat}
+      <button class="tag-del" data-cat="${cat}" data-type="${type}" onclick="deleteCategory(this)">×</button>
+    </div>`
+  ).join('');
+}
+
+function addCategory(type) {
+  const inputId = type === 'expense' ? 'newExpenseCat' : 'newIncomeCat';
+  const val = document.getElementById(inputId).value.trim();
+  if (!val) return;
+  if (!data.categories[type].includes(val)) {
+    data.categories[type].push(val);
+    saveData();
+    renderCategoryTags(type);
+    populateSelects();
+  }
+  document.getElementById(inputId).value = '';
+}
+
+function deleteCategory(btn) {
+  const cat  = btn.dataset.cat;
+  const type = btn.dataset.type;
+  data.categories[type] = data.categories[type].filter(c => c !== cat);
+  saveData(); renderCategoryTags(type); populateSelects();
+}
+
+function showAddAccountModal() {
+  document.getElementById('newAccountName').value = '';
+  document.getElementById('newAccountBalance').value = '';
+  document.getElementById('modalAddAccount').classList.add('show');
+}
+
+function addAccount() {
+  const name    = document.getElementById('newAccountName').value.trim();
+  const balance = parseFloat(document.getElementById('newAccountBalance').value) || 0;
+  const type    = document.getElementById('newAccountType').value;
+  if (!name) { alert('Bitte Namen eingeben'); return; }
+  data.accounts.push({ id: uid(), name, type, startBalance: balance });
+  saveData();
+  closeModal('modalAddAccount');
+  renderAll();
+  renderSettings();
+}
+
+function deleteAccount(btn) {
+  const id = btn.dataset.id;
+  if (!confirm('Konto löschen? Alle Buchungen dieses Kontos bleiben erhalten.')) return;
+  data.accounts = data.accounts.filter(a => a.id !== id);
+  saveData(); renderAll(); renderSettings();
+}
+
+// ─── DATEN ────────────────────────────────────────────────────────────────
+function exportData() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `haushaltsbuch-${today()}.json`;
+  a.click();
+}
+
+function clearAllData() {
+  if (!confirm('Alle Daten löschen?')) return;
+  if (!confirm('Wirklich sicher?')) return;
+  localStorage.removeItem('haushaltsbuch');
+  location.reload();
+}
+
+// ─── MODAL ────────────────────────────────────────────────────────────────
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+// Close modal on backdrop click
+document.querySelectorAll('.modal').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+});
+
+init();
+</script>
+
+<script>
+// Service Worker für Offline-Nutzung
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'haushaltsbuch-v1';
+    const ASSETS = [location.href];
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+    });
+  `;
+  const blob = new Blob([swCode], {type: 'application/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+}
+</script>
+
+</body>
+</html>
