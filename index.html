@@ -295,6 +295,17 @@ body {
 .deviation-badge.under { background: rgba(122,181,138,0.2); color: var(--plus); }
 .deviation-badge.ok    { background: rgba(201,169,110,0.15); color: var(--gold); }
 
+.plan-nav { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+.plan-nav-btn { width:44px; height:44px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); color:var(--text); font-size:20px; cursor:pointer; }
+.plan-nav-title { flex:1; height:44px; background:none; border:none; color:var(--text); font-family:var(--serif); font-size:1.5em; cursor:pointer; }
+.plan-meta { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px; font-size:0.85em; color:var(--text2); }
+.plan-edit { background:none; border:none; color:var(--gold); font-family:var(--mono); font-size:1em; padding:8px 0 8px 12px; cursor:pointer; }
+.plan-week { margin-top:4px; padding:8px 10px; border-left:2px solid var(--blue); background:var(--surface); font-size:0.9em; color:var(--text2); }
+.plan-week b { color:var(--text); font-weight:400; }
+.plan-check { display:flex; align-items:center; gap:10px; min-height:40px; color:var(--text2); }
+.plan-check input { width:20px; height:20px; }
+.plan-month { display:block; width:100%; text-align:left; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:10px 12px; margin-bottom:8px; color:var(--text); font-family:var(--mono); font-size:1em; cursor:pointer; }
+.plan-month.now { border-color:var(--gold); }
 .plan-visible { }
 .plan-hidden { display: none; }
 
@@ -518,20 +529,25 @@ body {
   <div style="padding: 16px 0 0">
 
     <div class="plan-toggle">
-      <button class="plan-btn active" id="planWeek" onclick="setPlanMode('week')">Woche</button>
-      <button class="plan-btn" id="planMonth" onclick="setPlanMode('month')">Monat</button>
+      <button class="plan-btn active" id="planViewMonth" onclick="setPlanView('month')">Monat</button>
+      <button class="plan-btn" id="planViewYear" onclick="setPlanView('year')">Jahr</button>
     </div>
 
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <div class="section-title" style="margin-bottom:0;border:none">Budgetplan</div>
+    <div class="plan-nav">
+      <button class="plan-nav-btn" onclick="stepPlan(-1)" aria-label="Zurück">‹</button>
+      <button class="plan-nav-title" id="planTitle" onclick="planToday()"></button>
+      <button class="plan-nav-btn" onclick="stepPlan(1)" aria-label="Weiter">›</button>
+    </div>
+
+    <div style="text-align:right;margin-bottom:12px">
       <button class="setting-action" onclick="togglePlanVisibility()">
         <span id="planToggleLabel">Abweichung zeigen</span>
       </button>
     </div>
 
     <div id="planContent"></div>
-    <div style="margin-top:16px">
-      <button class="submit-btn" style="background:var(--blue);color:#0f0f0f" onclick="showAddPlanModal()">+ Budget hinzufügen</button>
+    <div style="margin-top:16px" id="planAddWrap">
+      <button class="submit-btn" style="background:var(--blue);color:#0f0f0f" onclick="showPlanModal()">+ Budget hinzufügen</button>
     </div>
 
   </div>
@@ -622,6 +638,14 @@ body {
       </div>
       <div class="setting-item">
         <div>
+          <div class="setting-label">Daten importieren</div>
+          <div class="setting-sub">Sicherung zurückspielen, ersetzt alles</div>
+        </div>
+        <button class="setting-action" onclick="document.getElementById('importFile').click()">Import</button>
+        <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importData(this)">
+      </div>
+      <div class="setting-item">
+        <div>
           <div class="setting-label">Alle Daten löschen</div>
           <div class="setting-sub">Kann nicht rückgängig gemacht werden</div>
         </div>
@@ -702,17 +726,19 @@ body {
 <div id="modalAddPlan" class="modal">
   <div class="modal-card">
     <div class="modal-header">
-      <div class="modal-title">Budget planen</div>
+      <div class="modal-title" id="planModalTitle">Budget planen</div>
       <button class="modal-close" onclick="closeModal('modalAddPlan')">×</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px">
       <select class="form-select" id="planCategory" style="width:100%"></select>
-      <input class="form-input" id="planAmount" type="number" placeholder="Budget (€)" step="1" inputmode="numeric">
-      <button class="submit-btn" onclick="addPlan()">Speichern</button>
+      <input class="form-input" id="planAmount" type="number" placeholder="Budget im Monat (€)" step="0.01" min="0" inputmode="decimal">
+      <label class="plan-check"><input type="checkbox" id="planWeekly"> Wochenrahmen anzeigen</label>
+      <button class="submit-btn" id="planSaveOnce" onclick="savePlan('once')"></button>
+      <button class="submit-btn" id="planSaveFrom" style="background:var(--blue);color:#0f0f0f" onclick="savePlan('from')"></button>
+      <button class="setting-action danger" id="planStop" style="padding:10px" onclick="stopPlan()"></button>
     </div>
   </div>
 </div>
-
 <script>
 // ─── FARBEN FÜR KATEGORIEN ───────────────────────────────────────────────
 const CAT_COLORS = [
@@ -771,10 +797,10 @@ function init() {
   if (!data.accounts.length) {
     // Demo-Konten
     data.accounts = [
-      { id: uid(), name: 'Konto', type: 'checking', startBalance: 17 },
-      { id: uid(), name: 'Sparkonto', type: 'savings', startBalance: 2349 },
-      { id: uid(), name: 'Kreditkarte', type: 'credit', startBalance: -312 },
-      { id: uid(), name: 'Kredit', type: 'loan', startBalance: -16500 },
+      { id: uid(), name: 'Konto', type: 'checking', startBalance: 0 },
+      { id: uid(), name: 'Sparkonto', type: 'savings', startBalance: 0 },
+      { id: uid(), name: 'Kreditkarte', type: 'credit', startBalance: 0 },
+      { id: uid(), name: 'Kredit', type: 'loan', startBalance: 0 },
     ];
     saveData();
   }
@@ -785,7 +811,8 @@ function init() {
 }
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
-function today() { return new Date().toISOString().split('T')[0]; }
+function dateKey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function today() { return dateKey(new Date()); }
 function fmt(n) {
   const abs = Math.abs(n);
   const str = abs.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
@@ -799,7 +826,9 @@ function loadData() {
   try {
     const s = localStorage.getItem('haushaltsbuch');
     if (s) data = { ...data, ...JSON.parse(s) };
+    if (s && !data.planRules) localStorage.setItem('haushaltsbuch-vor-umbau', s);
   } catch(e) {}
+  if (!data.planRules) { migratePlans(); saveData(); }
 }
 function saveData() {
   localStorage.setItem('haushaltsbuch', JSON.stringify(data));
@@ -884,15 +913,16 @@ function renderOverview() {
       <div class="stat-value" style="color:${balance>=0?'var(--plus)':'var(--minus)'}">${fmt(balance)}</div>
     </div>`;
 
-  // Plan-Abweichung Badge
-  const totalBudget = data.plans.reduce((s,p) => s + (p.mode === data.planMode ? p.amount : 0), 0);
+  // Plan-Abweichung Badge: geplante Kategorien samt Übertrag
+  const rows = planRows(monthKey);
+  const avail = rows.reduce((s,r) => s + r.available, 0);
+  const used  = rows.reduce((s,r) => s + r.spent, 0);
   const planBadge = document.getElementById('planDeviationBadge');
-  if (totalBudget > 0) {
-    const diff = totalBudget - expense;
-    const pct  = Math.round(Math.abs(diff) / totalBudget * 100);
+  if (rows.length) {
+    const diff = avail - used;
     planBadge.innerHTML = diff >= 0
-      ? `<span class="deviation-badge ok">im Budget (${pct}% frei)</span>`
-      : `<span class="deviation-badge over">${pct}% über Budget</span>`;
+      ? `<span class="deviation-badge ok">noch ${fmtAbs(diff)} im Plan</span>`
+      : `<span class="deviation-badge over">${fmtAbs(diff)} über Plan</span>`;
   } else {
     planBadge.innerHTML = '';
   }
@@ -931,11 +961,6 @@ function populateSelects() {
   accSel.innerHTML = data.accounts.map(a =>
     `<option value="${a.id}">${a.name}</option>`
   ).join('');
-
-  const planCatSel = document.getElementById('planCategory');
-  if (planCatSel) {
-    planCatSel.innerHTML = data.categories.expense.map(c => `<option>${c}</option>`).join('');
-  }
 }
 
 function addTransaction() {
@@ -988,103 +1013,200 @@ function setFilter(f) {
 }
 
 // ─── PLANUNG ──────────────────────────────────────────────────────────────
-let planMode = 'month';
-let planVisible = false;
+// planRules[kategorie] = [{ from:'2027-01', amount }]  gilt ab diesem Monat
+// planOnce[kategorie]  = { '2027-01': amount }         gilt nur in diesem Monat
+// planWeekly           = [kategorie]                   mit Wochenrahmen
+// carryStart           = erster Monat, dessen Rest in den nächsten wandert
+let planMonth = today().slice(0,7);
+let planView = 'month';
+let planEditing = null;
 
-function setPlanMode(mode) {
-  planMode = mode;
-  data.planMode = mode;
-  document.getElementById('planWeek').classList.toggle('active', mode === 'week');
-  document.getElementById('planMonth').classList.toggle('active', mode === 'month');
-  renderPlanning();
+function esc(v) { return String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function cents(n) { return Math.round(n * 100) / 100; }
+function addMonths(key, n) {
+  const [y,m] = key.split('-').map(Number);
+  return dateKey(new Date(y, m - 1 + n, 1)).slice(0,7);
+}
+function daysIn(key) { const [y,m] = key.split('-').map(Number); return new Date(y, m, 0).getDate(); }
+function monthName(key, withYear = true) {
+  const [y,m] = key.split('-').map(Number);
+  return new Date(y, m-1, 1).toLocaleDateString('de-AT', withYear ? { month:'long', year:'numeric' } : { month:'long' });
 }
 
-function togglePlanVisibility() {
-  planVisible = !planVisible;
-  document.getElementById('planToggleLabel').textContent =
-    planVisible ? 'Abweichung ausblenden' : 'Abweichung zeigen';
-  renderPlanning();
+function migratePlans() {
+  data.planRules = {}; data.planOnce = {}; data.planWeekly = [];
+  data.carryStart = '2027-01';
+  const old = data.plans || [];
+  old.filter(p => p.mode === 'month').forEach(p => { data.planRules[p.category] = [{ from:'0000-01', amount:p.amount }]; });
+  old.filter(p => p.mode === 'week').forEach(p => {
+    if (!data.planRules[p.category]) data.planRules[p.category] = [{ from:'0000-01', amount: Math.round(p.amount * 52 / 12) }];
+    data.planWeekly.push(p.category);
+  });
+}
+
+function plannedFor(cat, month) {
+  const once = (data.planOnce[cat] || {})[month];
+  if (once !== undefined) return { amount: once, active: true, once: true };
+  const rule = (data.planRules[cat] || []).filter(r => r.from <= month).sort((a,b) => a.from.localeCompare(b.from)).pop();
+  return { amount: rule ? rule.amount : 0, active: !!rule && rule.amount > 0, once: false };
+}
+function spentIn(cat, month) {
+  return data.transactions.filter(t => t.type === 'expense' && t.category === cat && t.date.startsWith(month)).reduce((s,t) => s + t.amount, 0);
+}
+// Abgeschlossene Monate geben Plus und Minus weiter. Laufende und künftige
+// Monate nur ein Minus, denn ein Plus steht erst am Monatsende fest.
+function carryInto(cat, month) {
+  const now = today().slice(0,7);
+  let c = 0;
+  for (let m = data.carryStart; m < month; m = addMonths(m, 1)) {
+    const p = plannedFor(cat, m);
+    if (!p.active) { c = 0; continue; }
+    c = cents(c + p.amount - spentIn(cat, m));
+    if (m >= now) c = Math.min(0, c);
+  }
+  return c;
+}
+function planCategories() { return [...new Set([...Object.keys(data.planRules), ...Object.keys(data.planOnce)])]; }
+function planRows(month) {
+  return planCategories().map(cat => ({ cat, ...plannedFor(cat, month) })).filter(r => r.active).map(r => {
+    const carry = carryInto(r.cat, month);
+    return { ...r, carry, available: cents(r.amount + carry), spent: cents(spentIn(r.cat, month)) };
+  });
+}
+function weekInfo(row, month) {
+  const now = new Date();
+  if (month !== today().slice(0,7)) {
+    return `Wochenrahmen: rund <b>${fmtAbs(Math.max(0, row.available) / daysIn(month) * 7)}</b>`;
+  }
+  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7);
+  const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+  const first = month + '-01', last = `${month}-${daysIn(month)}`;
+  const from = dateKey(mon) > first ? dateKey(mon) : first;
+  const to   = dateKey(sun) < last  ? dateKey(sun) : last;
+  const inWeek = cents(data.transactions.filter(t => t.type === 'expense' && t.category === row.cat && t.date >= from && t.date <= to).reduce((s,t) => s + t.amount, 0));
+  const left = row.available - (row.spent - inWeek);
+  const d1 = Number(from.slice(8)), d2 = Number(to.slice(8));
+  const frame = cents(Math.max(0, left) / (daysIn(month) - d1 + 1) * (d2 - d1 + 1));
+  const rest = cents(frame - inWeek);
+  return `Diese Woche (${d1}.–${d2}.): <b>${fmtAbs(inWeek)}</b> von <b>${fmtAbs(frame)}</b><br>` +
+    (rest >= 0 ? `noch <b>${fmtAbs(rest)}</b>` : `<b style="color:var(--minus)">${fmtAbs(rest)} drüber</b>, die nächsten Wochen werden kleiner`);
+}
+
+function setPlanView(v) { planView = v; renderPlanning(); }
+function stepPlan(n) { planMonth = addMonths(planMonth, planView === 'year' ? n * 12 : n); renderPlanning(); }
+function planToday() { planMonth = today().slice(0,7); renderPlanning(); }
+function openPlanMonth(m) { planMonth = m; planView = 'month'; renderPlanning(); window.scrollTo({ top:0 }); }
+function togglePlanVisibility() { data.planVisible = !data.planVisible; saveData(); renderPlanning(); }
+
+function devBadge(diff) {
+  return `<span class="deviation-badge ${diff >= 0 ? 'under' : 'over'}">${diff >= 0 ? 'noch ' : 'drüber '}${fmtAbs(diff)}</span>`;
 }
 
 function renderPlanning() {
-  const now = new Date();
-  const monthKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
-
-  // Week range
-  const weekStart = new Date(now);
-  weekStart.setDate(now.getDate() - now.getDay() + 1);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekStart.getDate() + 6);
-  const wsKey = weekStart.toISOString().split('T')[0];
-  const weKey = weekEnd.toISOString().split('T')[0];
-
-  const relevantTx = data.transactions.filter(t => {
-    if (planMode === 'month') return t.date.startsWith(monthKey) && t.type === 'expense';
-    return t.date >= wsKey && t.date <= weKey && t.type === 'expense';
-  });
-
-  const plans = data.plans.filter(p => p.mode === planMode);
-  const container = document.getElementById('planContent');
-
-  if (!plans.length) {
-    container.innerHTML = '<div class="empty-state">Noch kein Budget geplant.<br>Füge Kategorien mit Budgets hinzu.</div>';
-    return;
-  }
-
-  container.innerHTML = plans.map(p => {
-    const spent = relevantTx.filter(t => t.category === p.category).reduce((s,t)=>s+t.amount,0);
-    const pct   = Math.min(spent / p.amount * 100, 100);
-    const diff  = p.amount - spent;
-    const color = pct > 90 ? 'var(--minus)' : pct > 70 ? 'var(--gold)' : 'var(--plus)';
-
-    const devBadge = planVisible
-      ? `<span class="deviation-badge ${diff>=0?'under':'over'}">${diff>=0?'−'+fmtAbs(diff):'+'+fmtAbs(-diff)}</span>`
-      : '';
-
-    return `<div class="bar-item" style="margin-bottom:16px">
-      <div class="bar-header">
-        <span class="bar-label">${p.category} ${devBadge}</span>
-        <span class="bar-value">${fmtAbs(spent)} / ${fmtAbs(p.amount)}</span>
-      </div>
-      <div class="bar-track" style="height:6px">
-        <div class="bar-fill" style="width:${pct}%;background:${color}"></div>
-      </div>
-      <div style="display:flex;justify-content:space-between;margin-top:4px">
-        <span style="font-size:0.75em;color:var(--text3)">${Math.round(pct)}% verbraucht</span>
-        <button style="background:none;border:none;color:var(--text3);font-size:0.75em;cursor:pointer" 
-          data-cat="${p.category}" data-mode="${p.mode}" onclick="deletePlan(this)">entfernen</button>
-      </div>
-    </div>`;
-  }).join('');
+  const year = planView === 'year';
+  document.getElementById('planViewMonth').classList.toggle('active', !year);
+  document.getElementById('planViewYear').classList.toggle('active', year);
+  document.getElementById('planTitle').textContent = year ? planMonth.slice(0,4) : monthName(planMonth);
+  document.getElementById('planToggleLabel').textContent = data.planVisible ? 'Abweichung ausblenden' : 'Abweichung zeigen';
+  document.getElementById('planAddWrap').style.display = year ? 'none' : '';
+  document.getElementById('planContent').innerHTML = year ? yearHTML(planMonth.slice(0,4)) : monthHTML(planMonth);
 }
 
-function showAddPlanModal() {
-  populateSelects();
-  document.getElementById('planAmount').value = '';
+function monthHTML(month) {
+  const rows = planRows(month);
+  if (!rows.length) return '<div class="empty-state">Für diesen Monat ist nichts geplant.</div>';
+  const sum = k => cents(rows.reduce((s,r) => s + r[k], 0));
+  const planned = new Set(rows.map(r => r.cat));
+  const other = cents(data.transactions.filter(t => t.type === 'expense' && t.date.startsWith(month) && !planned.has(t.category)).reduce((s,t) => s + t.amount, 0));
+  const items = rows.map(r => {
+    const diff = cents(r.available - r.spent);
+    const pct = r.available > 0 ? Math.round(r.spent / r.available * 100) : (r.spent > 0 || r.available < 0 ? 100 : 0);
+    const color = diff < 0 || pct > 90 ? 'var(--minus)' : pct > 70 ? 'var(--gold)' : 'var(--plus)';
+    const carry = r.carry ? ` ${r.carry > 0 ? '+' : '−'} ${fmtAbs(r.carry)} Übertrag` : '';
+    return `<div class="bar-item" style="margin-bottom:18px">
+      <div class="bar-header">
+        <span class="bar-label">${esc(r.cat)} ${data.planVisible ? devBadge(diff) : ''}</span>
+        <span class="bar-value">${fmtAbs(r.spent)} / ${fmt(r.available)}</span>
+      </div>
+      <div class="bar-track" style="height:6px"><div class="bar-fill" style="width:${Math.min(pct,100)}%;background:${color}"></div></div>
+      <div class="plan-meta">
+        <span>Plan ${fmtAbs(r.amount)}${carry}${r.once ? ' · nur dieser Monat' : ''}</span>
+        <button class="plan-edit" data-cat="${esc(r.cat)}" onclick="showPlanModal(this.dataset.cat)">ändern</button>
+      </div>
+      ${data.planWeekly.includes(r.cat) ? `<div class="plan-week">${weekInfo(r, month)}</div>` : ''}
+    </div>`;
+  }).join('');
+  const diff = cents(sum('available') - sum('spent'));
+  return items + `<div class="stat-row"><div class="stat-label">Geplant gesamt</div><div class="stat-value">${fmt(sum('available'))}</div></div>
+    <div class="stat-row"><div class="stat-label">Davon ausgegeben</div><div class="stat-value">${fmt(sum('spent'))}</div></div>
+    ${data.planVisible ? `<div class="stat-row"><div class="stat-label">Abweichung</div><div class="stat-value">${devBadge(diff)}</div></div>` : ''}
+    ${other ? `<div class="stat-row"><div class="stat-label">Ohne Plan ausgegeben</div><div class="stat-value">${fmt(other)}</div></div>` : ''}`;
+}
+
+function yearHTML(year) {
+  const now = today().slice(0,7);
+  let tp = 0, ts = 0;
+  const list = Array.from({ length:12 }, (_, i) => `${year}-${String(i+1).padStart(2,'0')}`).map(m => {
+    const rows = planRows(m);
+    const plan = cents(rows.reduce((s,r) => s + r.amount, 0));
+    const spent = cents(rows.reduce((s,r) => s + r.spent, 0));
+    tp += plan; ts += spent;
+    const pct = plan ? Math.min(100, spent / plan * 100) : 0;
+    return `<button class="plan-month ${m === now ? 'now' : ''}" onclick="openPlanMonth('${m}')">
+      <div class="bar-header"><span class="bar-label">${monthName(m, false)} ${data.planVisible && plan && m <= now ? devBadge(cents(plan - spent)) : ''}</span>
+      <span class="bar-value">${m <= now || spent ? fmtAbs(spent) + ' / ' : ''}${fmtAbs(plan)}</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${spent > plan ? 'var(--minus)' : 'var(--plus)'}"></div></div>
+    </button>`;
+  }).join('');
+  return list + `<div class="stat-row"><div class="stat-label">Plan im Jahr</div><div class="stat-value">${fmt(tp)}</div></div>
+    <div class="stat-row"><div class="stat-label">Ausgegeben</div><div class="stat-value">${fmt(ts)}</div></div>
+    <div style="color:var(--text2);font-size:0.85em;margin-top:8px">Ohne Übertrag gerechnet, nur geplante Kategorien. Antippen öffnet den Monat.</div>`;
+}
+
+function showPlanModal(cat) {
+  planEditing = cat || null;
+  const sel = document.getElementById('planCategory');
+  const cats = cat ? [cat] : data.categories.expense;
+  sel.innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  sel.disabled = !!cat;
+  sel.onchange = () => { document.getElementById('planWeekly').checked = data.planWeekly.includes(sel.value); };
+  sel.onchange();
+  document.getElementById('planAmount').value = cat ? plannedFor(cat, planMonth).amount : '';
+  document.getElementById('planModalTitle').textContent = cat ? 'Budget ändern' : 'Budget planen';
+  document.getElementById('planSaveOnce').textContent = `Nur ${monthName(planMonth)}`;
+  document.getElementById('planSaveFrom').textContent = `Ab ${monthName(planMonth)}`;
+  const stop = document.getElementById('planStop');
+  stop.style.display = cat ? '' : 'none';
+  stop.textContent = `Ab ${monthName(planMonth)} nicht mehr planen`;
   document.getElementById('modalAddPlan').classList.add('show');
 }
 
-function addPlan() {
-  const cat    = document.getElementById('planCategory').value;
+function setRule(cat, amount) {
+  const rules = (data.planRules[cat] || []).filter(r => r.from !== planMonth);
+  rules.push({ from: planMonth, amount });
+  data.planRules[cat] = rules.sort((a,b) => a.from.localeCompare(b.from));
+  if (data.planOnce[cat]) delete data.planOnce[cat][planMonth];
+}
+function savePlan(scope) {
+  const cat = document.getElementById('planCategory').value;
   const amount = parseFloat(document.getElementById('planAmount').value);
-  if (!cat || !amount || amount <= 0) { alert('Bitte alle Felder ausfüllen'); return; }
-
-  // Update or create
-  const existing = data.plans.findIndex(p => p.category === cat && p.mode === planMode);
-  if (existing >= 0) data.plans[existing].amount = amount;
-  else data.plans.push({ id: uid(), category: cat, amount, mode: planMode });
-
-  saveData();
-  closeModal('modalAddPlan');
-  renderPlanning();
+  if (!cat || isNaN(amount) || amount < 0 || (scope === 'from' && amount === 0)) { alert('Bitte einen Betrag eingeben'); return; }
+  if (scope === 'once') (data.planOnce[cat] = data.planOnce[cat] || {})[planMonth] = amount;
+  else setRule(cat, amount);
+  const weekly = document.getElementById('planWeekly').checked;
+  data.planWeekly = data.planWeekly.filter(c => c !== cat);
+  if (weekly) data.planWeekly.push(cat);
+  donePlan();
 }
-
-function deletePlan(btn) {
-  const cat  = btn.dataset.cat;
-  const mode = btn.dataset.mode;
-  data.plans = data.plans.filter(p => !(p.category === cat && p.mode === mode));
-  saveData(); renderPlanning();
+function stopPlan() {
+  const cat = planEditing;
+  if (!cat || !confirm(`${cat} ab ${monthName(planMonth)} nicht mehr planen? Frühere Monate bleiben.`)) return;
+  data.planRules[cat] = (data.planRules[cat] || []).filter(r => r.from < planMonth);
+  Object.keys(data.planOnce[cat] || {}).forEach(m => { if (m >= planMonth) delete data.planOnce[cat][m]; });
+  setRule(cat, 0);
+  donePlan();
 }
+function donePlan() { saveData(); closeModal('modalAddPlan'); renderPlanning(); renderOverview(); }
 
 // ─── EINKAUFSLISTE ────────────────────────────────────────────────────────
 function addShoppingItem() {
@@ -1301,10 +1423,26 @@ function exportData() {
   a.click();
 }
 
+async function importData(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  let d;
+  try { d = JSON.parse(await file.text()); } catch(e) { alert('Diese Datei lässt sich nicht lesen.'); return; }
+  const ok = d && Array.isArray(d.accounts) && Array.isArray(d.transactions) && d.categories &&
+    Array.isArray(d.categories.expense) && Array.isArray(d.categories.income) &&
+    d.transactions.every(t => t && typeof t.date === 'string' && typeof t.amount === 'number');
+  if (!ok) { alert('Das ist keine Haushaltsbuch-Sicherung.'); return; }
+  if (!confirm(`Sicherung mit ${d.accounts.length} Konten und ${d.transactions.length} Buchungen einspielen? Die jetzigen Daten werden ersetzt.`)) return;
+  localStorage.setItem('haushaltsbuch-vor-import', JSON.stringify(data));
+  localStorage.setItem('haushaltsbuch', JSON.stringify(d));
+  location.reload();
+}
+
 function clearAllData() {
   if (!confirm('Alle Daten löschen?')) return;
   if (!confirm('Wirklich sicher?')) return;
-  localStorage.removeItem('haushaltsbuch');
+  ['haushaltsbuch','haushaltsbuch-vor-umbau','haushaltsbuch-vor-import'].forEach(k => localStorage.removeItem(k));
   location.reload();
 }
 
