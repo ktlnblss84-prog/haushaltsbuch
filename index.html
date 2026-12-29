@@ -306,6 +306,11 @@ body {
 .plan-check input { width:20px; height:20px; }
 .plan-month { display:block; width:100%; text-align:left; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:10px 12px; margin-bottom:8px; color:var(--text); font-family:var(--mono); font-size:1em; cursor:pointer; }
 .plan-month.now { border-color:var(--gold); }
+.plan-free { padding:14px 16px; margin-bottom:18px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); }
+.plan-free-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.plan-free-val { font-family:var(--serif); font-size:1.6em; white-space:nowrap; }
+.plan-free-sub { margin-top:6px; color:var(--text2); font-size:0.85em; line-height:1.5; }
+.plan-head { font-family:var(--serif); font-style:italic; font-size:1.1em; color:var(--text2); margin:4px 0 12px; }
 .plan-visible { }
 .plan-hidden { display: none; }
 
@@ -547,7 +552,8 @@ body {
 
     <div id="planContent"></div>
     <div style="margin-top:16px" id="planAddWrap">
-      <button class="submit-btn" style="background:var(--blue);color:#0f0f0f" onclick="showPlanModal()">+ Budget hinzufügen</button>
+      <button class="submit-btn" style="background:var(--blue);color:#0f0f0f" onclick="showPlanModal()">+ Ausgabe planen</button>
+      <button class="submit-btn" style="margin-top:8px;background:var(--plus);color:#0f0f0f" onclick="showPlanModal(null,'income')">+ Einnahme planen</button>
     </div>
 
   </div>
@@ -732,7 +738,9 @@ body {
     <div style="display:flex;flex-direction:column;gap:10px">
       <select class="form-select" id="planCategory" style="width:100%"></select>
       <input class="form-input" id="planAmount" type="number" placeholder="Budget im Monat (€)" step="0.01" min="0" inputmode="decimal">
-      <label class="plan-check"><input type="checkbox" id="planWeekly"> Wochenrahmen anzeigen</label>
+      <label class="plan-check" id="planWeeklyRow"><input type="checkbox" id="planWeekly"> Wochenrahmen anzeigen</label>
+      <label class="plan-check" id="planDailyRow"><input type="checkbox" id="planDaily" onchange="dailyHint()"> Tagsatz, im Nachhinein ausbezahlt (z. B. AMS)</label>
+      <div id="planDailyHint" style="color:var(--text2);font-size:0.85em"></div>
       <button class="submit-btn" id="planSaveOnce" onclick="savePlan('once')"></button>
       <button class="submit-btn" id="planSaveFrom" style="background:var(--blue);color:#0f0f0f" onclick="savePlan('from')"></button>
       <button class="setting-action danger" id="planStop" style="padding:10px" onclick="stopPlan()"></button>
@@ -755,6 +763,8 @@ let data = {
     income:  ['Gehalt','Freelance','Rückzahlung','Sonstiges']
   },
   plans: [],
+  incRules: {},
+  incOnce: {},
   shopping: [],
   planMode: 'month',
   planVisible: false
@@ -1073,6 +1083,56 @@ function planRows(month) {
     return { ...r, carry, available: cents(r.amount + carry), spent: cents(spentIn(r.cat, month)) };
   });
 }
+// Einnahmen: incRules / incOnce wie bei den Ausgaben, dazu daily = Tagsatz.
+// Ein Tagsatz wird im Nachhinein ausbezahlt, zählt also die Tage des Vormonats.
+function incomeFor(cat, month) {
+  const once = (data.incOnce[cat] || {})[month];
+  const rule = once || (data.incRules[cat] || []).filter(r => r.from <= month).sort((a,b) => a.from.localeCompare(b.from)).pop();
+  if (!rule || !(rule.amount > 0)) return null;
+  const days = daysIn(addMonths(month, -1));
+  return { cat, rate: rule.amount, daily: !!rule.daily, days, once: !!once, amount: cents(rule.daily ? rule.amount * days : rule.amount) };
+}
+function incomeRows(month) {
+  return [...new Set([...Object.keys(data.incRules), ...Object.keys(data.incOnce)])].map(c => incomeFor(c, month)).filter(Boolean).map(r => ({
+    ...r, got: cents(data.transactions.filter(t => t.type === 'income' && t.category === r.cat && t.date.startsWith(month)).reduce((s,t) => s + t.amount, 0))
+  }));
+}
+function monthBalance(month) {
+  const tx = data.transactions.filter(t => t.date.startsWith(month));
+  const sumTx = f => cents(tx.filter(f).reduce((s,t) => s + t.amount, 0));
+  const inc = incomeRows(month), out = planRows(month);
+  const incCats = new Set(inc.map(r => r.cat)), outCats = new Set(out.map(r => r.cat));
+  const extra = sumTx(t => t.type === 'income' && !incCats.has(t.category));
+  const other = sumTx(t => t.type === 'expense' && !outCats.has(t.category));
+  const past = month < today().slice(0,7);
+  const income = past ? sumTx(t => t.type === 'income') : cents(inc.reduce((s,r) => s + Math.max(r.amount, r.got), 0) + extra);
+  const planned = cents(out.reduce((s,r) => s + r.amount, 0));
+  const spent = sumTx(t => t.type === 'expense');
+  return { inc, extra, other, past, income, planned, spent, known: past ? tx.length > 0 : income > 0,
+    free: past ? cents(income - spent) : cents(income - planned - other) };
+}
+function balanceHTML(b) {
+  if (!b.known) return b.past ? '' : '<div class="plan-free"><div class="plan-free-sub">Plane eine Einnahme, dann siehst du hier, wie viel noch zu verplanen ist.</div></div>';
+  const label = b.past ? (b.free >= 0 ? 'Übrig geblieben' : 'Hat gefehlt') : (b.free >= 0 ? 'Noch zu verplanen' : 'Zu viel verplant');
+  const sub = b.past ? `Eingenommen ${fmtAbs(b.income)} − ausgegeben ${fmtAbs(b.spent)}`
+    : `Einnahmen ${fmtAbs(b.income)} − geplant ${fmtAbs(b.planned)}${b.other ? ` − ohne Plan ausgegeben ${fmtAbs(b.other)}` : ''}`;
+  return `<div class="plan-free"><div class="plan-free-top"><span>${label}</span><span class="plan-free-val" style="color:var(--${b.free >= 0 ? 'plus' : 'minus'})">${fmtAbs(b.free)}</span></div>
+    <div class="plan-free-sub">${sub}</div></div>`;
+}
+function incomeHTML(b) {
+  if (!b.inc.length && !b.extra) return '';
+  return '<div class="plan-head">Einnahmen</div>' + b.inc.map(r => {
+    const diff = cents(r.got - r.amount);
+    const badge = data.planVisible && r.got ? `<span class="deviation-badge ${diff >= 0 ? 'under' : 'over'}">${diff === 0 ? 'wie geplant' : fmtAbs(diff) + (diff > 0 ? ' mehr' : ' weniger')}</span>` : '';
+    return `<div class="bar-item" style="margin-bottom:16px">
+      <div class="bar-header"><span class="bar-label">${esc(r.cat)} ${badge}</span><span class="bar-value">${fmtAbs(r.got)} / ${fmtAbs(r.amount)}</span></div>
+      <div class="bar-track" style="height:6px"><div class="bar-fill" style="width:${Math.min(100, r.got / r.amount * 100)}%;background:var(--plus)"></div></div>
+      <div class="plan-meta"><span>${r.daily ? `${r.days} Tage × ${fmtAbs(r.rate)}` : 'Fixbetrag'}${r.once ? ' · nur dieser Monat' : ''}</span>
+      <button class="plan-edit" data-cat="${esc(r.cat)}" onclick="showPlanModal(this.dataset.cat,'income')">ändern</button></div>
+    </div>`;
+  }).join('') + (b.extra ? `<div class="stat-row" style="margin-bottom:16px"><div class="stat-label">Ungeplant dazugekommen</div><div class="stat-value" style="color:var(--plus)">${fmt(b.extra)}</div></div>` : '');
+}
+
 function weekInfo(row, month) {
   const now = new Date();
   if (month !== today().slice(0,7)) {
@@ -1109,12 +1169,16 @@ function renderPlanning() {
   document.getElementById('planTitle').textContent = year ? planMonth.slice(0,4) : monthName(planMonth);
   document.getElementById('planToggleLabel').textContent = data.planVisible ? 'Abweichung ausblenden' : 'Abweichung zeigen';
   document.getElementById('planAddWrap').style.display = year ? 'none' : '';
-  document.getElementById('planContent').innerHTML = year ? yearHTML(planMonth.slice(0,4)) : monthHTML(planMonth);
+  document.getElementById('planContent').innerHTML = year ? yearHTML(planMonth.slice(0,4)) : fullMonthHTML(planMonth);
 }
 
+function fullMonthHTML(month) {
+  const b = monthBalance(month);
+  return balanceHTML(b) + incomeHTML(b) + '<div class="plan-head">Ausgaben</div>' + monthHTML(month);
+}
 function monthHTML(month) {
   const rows = planRows(month);
-  if (!rows.length) return '<div class="empty-state">Für diesen Monat ist nichts geplant.</div>';
+  if (!rows.length) return '<div class="empty-state">Für diesen Monat sind keine Ausgaben geplant.</div>';
   const sum = k => cents(rows.reduce((s,r) => s + r[k], 0));
   const planned = new Set(rows.map(r => r.cat));
   const other = cents(data.transactions.filter(t => t.type === 'expense' && t.date.startsWith(month) && !planned.has(t.category)).reduce((s,t) => s + t.amount, 0));
@@ -1152,10 +1216,12 @@ function yearHTML(year) {
     const spent = cents(rows.reduce((s,r) => s + r.spent, 0));
     tp += plan; ts += spent;
     const pct = plan ? Math.min(100, spent / plan * 100) : 0;
+    const b = monthBalance(m);
     return `<button class="plan-month ${m === now ? 'now' : ''}" onclick="openPlanMonth('${m}')">
       <div class="bar-header"><span class="bar-label">${monthName(m, false)} ${data.planVisible && plan && m <= now ? devBadge(cents(plan - spent)) : ''}</span>
       <span class="bar-value">${m <= now || spent ? fmtAbs(spent) + ' / ' : ''}${fmtAbs(plan)}</span></div>
       <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${spent > plan ? 'var(--minus)' : 'var(--plus)'}"></div></div>
+      ${b.known ? `<div class="plan-meta" style="margin-top:8px"><span>${b.past ? (b.free >= 0 ? 'übrig geblieben' : 'hat gefehlt') : (b.free >= 0 ? 'noch zu verplanen' : 'zu viel verplant')}</span><span style="color:var(--${b.free >= 0 ? 'plus' : 'minus'})">${fmtAbs(b.free)}</span></div>` : ''}
     </button>`;
   }).join('');
   return list + `<div class="stat-row"><div class="stat-label">Plan im Jahr</div><div class="stat-value">${fmt(tp)}</div></div>
@@ -1163,22 +1229,46 @@ function yearHTML(year) {
     <div style="color:var(--text2);font-size:0.85em;margin-top:8px">Ohne Übertrag gerechnet, nur geplante Kategorien. Antippen öffnet den Monat.</div>`;
 }
 
-function showPlanModal(cat) {
+let planKind = 'expense';
+function showPlanModal(cat, kind = 'expense') {
   planEditing = cat || null;
+  planKind = kind;
+  const income = kind === 'income';
+  const now = cat ? (income ? incomeFor(cat, planMonth) : plannedFor(cat, planMonth)) : null;
   const sel = document.getElementById('planCategory');
-  const cats = cat ? [cat] : data.categories.expense;
+  const cats = cat ? [cat] : data.categories[kind];
   sel.innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   sel.disabled = !!cat;
   sel.onchange = () => { document.getElementById('planWeekly').checked = data.planWeekly.includes(sel.value); };
   sel.onchange();
-  document.getElementById('planAmount').value = cat ? plannedFor(cat, planMonth).amount : '';
-  document.getElementById('planModalTitle').textContent = cat ? 'Budget ändern' : 'Budget planen';
+  document.getElementById('planWeeklyRow').style.display = income ? 'none' : '';
+  document.getElementById('planDailyRow').style.display = income ? '' : 'none';
+  document.getElementById('planDaily').checked = !!(income && now && now.daily);
+  const amount = document.getElementById('planAmount');
+  amount.value = now ? (income ? now.rate : now.amount) : '';
+  amount.oninput = dailyHint;
+  dailyHint();
+  document.getElementById('planModalTitle').textContent = income ? (cat ? 'Einnahme ändern' : 'Einnahme planen') : (cat ? 'Budget ändern' : 'Ausgabe planen');
   document.getElementById('planSaveOnce').textContent = `Nur ${monthName(planMonth)}`;
   document.getElementById('planSaveFrom').textContent = `Ab ${monthName(planMonth)}`;
   const stop = document.getElementById('planStop');
   stop.style.display = cat ? '' : 'none';
   stop.textContent = `Ab ${monthName(planMonth)} nicht mehr planen`;
   document.getElementById('modalAddPlan').classList.add('show');
+}
+function dailyHint() {
+  const on = planKind === 'income' && document.getElementById('planDaily').checked;
+  const rate = parseFloat(document.getElementById('planAmount').value) || 0;
+  const prev = addMonths(planMonth, -1), days = daysIn(prev);
+  document.getElementById('planAmount').placeholder = on ? 'Betrag pro Tag (€)' : 'Betrag im Monat (€)';
+  document.getElementById('planDailyHint').textContent = on
+    ? `${monthName(planMonth, false)} bringt das Geld für ${monthName(prev, false)}: ${days} Tage × ${fmtAbs(rate)} = ${fmtAbs(rate * days)}` : '';
+}
+function saveIncome(cat, amount, scope) {
+  const entry = { amount, daily: document.getElementById('planDaily').checked };
+  if (scope === 'once') { (data.incOnce[cat] = data.incOnce[cat] || {})[planMonth] = entry; return; }
+  data.incRules[cat] = [...(data.incRules[cat] || []).filter(r => r.from !== planMonth), { from: planMonth, ...entry }].sort((a,b) => a.from.localeCompare(b.from));
+  if (data.incOnce[cat]) delete data.incOnce[cat][planMonth];
 }
 
 function setRule(cat, amount) {
@@ -1191,6 +1281,7 @@ function savePlan(scope) {
   const cat = document.getElementById('planCategory').value;
   const amount = parseFloat(document.getElementById('planAmount').value);
   if (!cat || isNaN(amount) || amount < 0 || (scope === 'from' && amount === 0)) { alert('Bitte einen Betrag eingeben'); return; }
+  if (planKind === 'income') { saveIncome(cat, amount, scope); donePlan(); return; }
   if (scope === 'once') (data.planOnce[cat] = data.planOnce[cat] || {})[planMonth] = amount;
   else setRule(cat, amount);
   const weekly = document.getElementById('planWeekly').checked;
@@ -1201,6 +1292,12 @@ function savePlan(scope) {
 function stopPlan() {
   const cat = planEditing;
   if (!cat || !confirm(`${cat} ab ${monthName(planMonth)} nicht mehr planen? Frühere Monate bleiben.`)) return;
+  if (planKind === 'income') {
+    data.incRules[cat] = (data.incRules[cat] || []).filter(r => r.from < planMonth);
+    if (data.incRules[cat].length) data.incRules[cat].push({ from: planMonth, amount: 0, daily: false });
+    Object.keys(data.incOnce[cat] || {}).forEach(m => { if (m >= planMonth) delete data.incOnce[cat][m]; });
+    donePlan(); return;
+  }
   data.planRules[cat] = (data.planRules[cat] || []).filter(r => r.from < planMonth);
   Object.keys(data.planOnce[cat] || {}).forEach(m => { if (m >= planMonth) delete data.planOnce[cat][m]; });
   setRule(cat, 0);
