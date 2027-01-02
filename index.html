@@ -351,6 +351,27 @@ body {
 .shop-total-label { color: var(--text2); font-size: 0.85em; }
 .shop-total-value { font-family: var(--serif); font-size: 1.3em; color: var(--gold); }
 
+/* ── VORRAT, WAGEN, KREIS ── */
+.form-row > .form-input, .form-row > .form-select { min-width:0; }
+.shop-text.tap { background:none; border:none; color:var(--text); font-family:var(--mono); font-size:1em; text-align:left; cursor:pointer; min-height:44px; min-width:0; overflow-wrap:anywhere; }
+.shop-sub { font-size:0.85em; color:var(--text2); margin-top:2px; }
+.shop-head { font-size:0.85em; color:var(--text2); text-transform:uppercase; letter-spacing:0.08em; padding:10px 0 6px; }
+.pantry-chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+.pantry-chip { min-height:44px; padding:8px 14px; background:var(--surface); border:1px solid var(--border2); border-radius:22px; color:var(--text); font-family:var(--mono); font-size:1em; cursor:pointer; }
+.pantry-chip.miss { background:var(--gold); border-color:var(--gold); color:#0f0f0f; }
+.pantry-chip.edit { border-style:dashed; }
+.btn-row { display:flex; gap:8px; margin-bottom:12px; }
+.btn-row .setting-action { flex:1; min-height:44px; }
+.pie-box { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px; margin-bottom:18px; }
+.pie-row { display:flex; align-items:center; gap:14px; margin-top:12px; }
+.pie-row svg { width:118px; height:118px; flex-shrink:0; }
+.pie-legend { flex:1; min-width:0; }
+.pie-legend div { display:grid; grid-template-columns:10px minmax(0,1fr) auto; gap:0 8px; align-items:baseline; padding:3px 0; }
+.pie-legend i { width:10px; height:10px; border-radius:2px; }
+.pie-legend span { overflow-wrap:anywhere; }
+.pie-legend b { font-weight:400; }
+.pie-legend small { grid-column:2 / -1; color:var(--text2); font-size:0.88em; }
+
 /* ── EINSTELLUNGEN ── */
 .settings-section { margin-bottom: 20px; }
 .settings-title {
@@ -563,26 +584,53 @@ body {
 <div id="tab-shopping" class="tab">
   <div style="padding: 16px 0 0">
 
-    <div class="quick-add">
-      <div class="quick-add-title">Artikel hinzufügen</div>
-      <div class="form-row">
-        <input class="form-input" id="shopName" type="text" placeholder="Artikel…" style="flex:2">
-        <input class="form-input" id="shopPrice" type="number" placeholder="€" step="0.01" inputmode="decimal" style="max-width:80px">
+    <div class="plan-toggle">
+      <button class="plan-btn active" id="shopViewList" onclick="setShopView('list')">Einkaufsliste</button>
+      <button class="plan-btn" id="shopViewPantry" onclick="setShopView('pantry')">Vorrat</button>
+    </div>
+
+    <div id="shopListView">
+      <div class="quick-add">
+        <div class="quick-add-title">Artikel hinzufügen</div>
+        <div class="form-row">
+          <input class="form-input" id="shopName" type="text" placeholder="Artikel…" list="shopNames" onchange="suggestPrice()" autocomplete="off">
+          <datalist id="shopNames"></datalist>
+        </div>
+        <div class="form-row">
+          <input class="form-input" id="shopQty" type="number" placeholder="Menge" step="any" min="0" inputmode="decimal" aria-label="Menge">
+          <input class="form-input" id="shopPrice" type="number" placeholder="€ / Stück" step="0.01" min="0" inputmode="decimal" aria-label="Einzelpreis">
+          <button class="submit-btn" style="flex:0 0 auto;width:auto;padding:12px 20px" onclick="addShoppingItem()" aria-label="Hinzufügen">+</button>
+        </div>
       </div>
-      <div class="form-row">
-        <input class="form-input" id="shopCat" type="text" placeholder="Kategorie (optional)">
-        <button class="submit-btn" style="flex:0 0 auto;width:auto;padding:12px 20px" onclick="addShoppingItem()">+</button>
+
+      <div id="shoppingList"></div>
+
+      <div class="shop-total">
+        <div class="shop-total-label">Ganze Liste</div>
+        <div class="shop-total-value" id="shopTotal">€ 0,00</div>
+      </div>
+      <div class="shop-total" style="margin-top:8px">
+        <div class="shop-total-label">Schon im Wagen</div>
+        <div class="shop-total-value" id="shopCart" style="color:var(--plus)">€ 0,00</div>
+      </div>
+      <div id="shopNote" style="color:var(--text2);font-size:0.85em;margin-top:8px"></div>
+
+      <button class="submit-btn" style="margin-top:12px" onclick="showBooking()">Einkauf buchen</button>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="setting-action" onclick="clearCheckedItems()">Erledigte entfernen</button>
+        <button class="setting-action" onclick="showPaste()">Liste einfügen</button>
       </div>
     </div>
 
-    <div id="shoppingList"></div>
-
-    <div class="shop-total">
-      <div class="shop-total-label">Geschätzte Summe</div>
-      <div class="shop-total-value" id="shopTotal">€ 0,00</div>
+    <div id="shopPantryView" style="display:none">
+      <div style="color:var(--text2);margin-bottom:12px" id="pantryHint"></div>
+      <div class="btn-row">
+        <button class="setting-action" onclick="showItem('pantry')">+ Artikel</button>
+        <button class="setting-action" onclick="showPaste()">Liste einfügen</button>
+        <button class="setting-action" id="pantryEditBtn" onclick="togglePantryEdit()">Bearbeiten</button>
+      </div>
+      <div id="pantryList"></div>
     </div>
-
-    <button class="submit-btn" style="margin-top:12px;background:var(--minus)" onclick="clearCheckedItems()">Erledigte entfernen</button>
 
   </div>
 </div>
@@ -729,6 +777,57 @@ body {
   </div>
 </div>
 
+<div id="modalItem" class="modal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title" id="itemTitle">Artikel</div>
+      <button class="modal-close" onclick="closeModal('modalItem')">×</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <input class="form-input" id="itemName" placeholder="Artikel…" aria-label="Artikel">
+      <input class="form-input" id="itemQty" type="number" placeholder="Menge" step="any" min="0" inputmode="decimal" aria-label="Menge">
+      <input class="form-input" id="itemPrice" type="number" placeholder="Einzelpreis (€)" step="0.01" min="0" inputmode="decimal" aria-label="Einzelpreis">
+      <input class="form-input" id="itemCat" placeholder="Gruppe (optional)" list="itemCats" aria-label="Gruppe" autocomplete="off">
+      <datalist id="itemCats"></datalist>
+      <button class="submit-btn" onclick="saveItem()">Speichern</button>
+      <button class="setting-action danger" id="itemDelete" style="padding:10px" onclick="deleteItem()">Löschen</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalPaste" class="modal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">Liste einfügen</div>
+      <button class="modal-close" onclick="closeModal('modalPaste')">×</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="color:var(--text2);line-height:1.5">Ein Artikel pro Zeile, oder mit Gruppe:<br>Obst: Äpfel; 2x Birnen</div>
+      <textarea class="form-input" id="pasteText" rows="7" aria-label="Liste" style="resize:vertical"></textarea>
+      <button class="submit-btn" id="pasteFirst" onclick="pasteList('pantry')">In den Vorrat</button>
+      <button class="submit-btn" style="background:var(--blue);color:#0f0f0f" onclick="pasteList('list')">Auf die Einkaufsliste</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalBook" class="modal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">Einkauf buchen</div>
+      <button class="modal-close" onclick="closeModal('modalBook')">×</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div id="bookInfo" style="color:var(--text2);line-height:1.5"></div>
+      <input class="form-input" id="bookAmount" type="number" placeholder="Betrag laut Kassabon (€)" step="0.01" min="0" inputmode="decimal" aria-label="Betrag">
+      <input class="form-input" id="bookDesc" placeholder="Geschäft (optional)" aria-label="Geschäft">
+      <select class="form-select" id="bookCat" style="width:100%" aria-label="Kategorie"></select>
+      <select class="form-select" id="bookAcc" style="width:100%" aria-label="Konto"></select>
+      <input class="form-input" id="bookDate" type="date" aria-label="Datum">
+      <button class="submit-btn" onclick="bookShopping()">Buchen, Abgehaktes entfernen</button>
+    </div>
+  </div>
+</div>
+
 <div id="modalAddPlan" class="modal">
   <div class="modal-card">
     <div class="modal-header">
@@ -739,6 +838,7 @@ body {
       <select class="form-select" id="planCategory" style="width:100%"></select>
       <input class="form-input" id="planAmount" type="number" placeholder="Budget im Monat (€)" step="0.01" min="0" inputmode="decimal">
       <label class="plan-check" id="planWeeklyRow"><input type="checkbox" id="planWeekly"> Wochenrahmen anzeigen</label>
+      <label class="plan-check" id="planFixedRow"><input type="checkbox" id="planFixed"> Fixe Ausgabe (Miete, Kredit …)</label>
       <label class="plan-check" id="planDailyRow"><input type="checkbox" id="planDaily" onchange="dailyHint()"> Tagsatz, im Nachhinein ausbezahlt (z. B. AMS)</label>
       <div id="planDailyHint" style="color:var(--text2);font-size:0.85em"></div>
       <button class="submit-btn" id="planSaveOnce" onclick="savePlan('once')"></button>
@@ -766,6 +866,12 @@ let data = {
   incRules: {},
   incOnce: {},
   shopping: [],
+  pantry: [],
+  prices: {},
+  shopBook: {},
+  fixedCats: {},
+  pieMode: 'plan',
+  pieNoFix: false,
   planMode: 'month',
   planVisible: false
 };
@@ -1174,7 +1280,39 @@ function renderPlanning() {
 
 function fullMonthHTML(month) {
   const b = monthBalance(month);
-  return balanceHTML(b) + incomeHTML(b) + '<div class="plan-head">Ausgaben</div>' + monthHTML(month);
+  return balanceHTML(b) + incomeHTML(b) + '<div class="plan-head">Ausgaben</div>' + pieHTML(month) + monthHTML(month);
+}
+
+// Kreis: die fünf größten Posten, alles andere als Rest
+function isFixed(cat) { return data.fixedCats[cat] ?? /miete|kredit|strom|energie|heizung|versicherung|internet|handy|telefon|betriebskosten|abo$|abos$|klimaticket|rate$|raten$/i.test(cat); }
+function setPie(key, v) { data[key] = v; saveData(); renderPlanning(); }
+function pieHTML(month) {
+  const spent = data.pieMode === 'spent', sums = {};
+  if (spent) data.transactions.filter(t => t.type === 'expense' && t.date.startsWith(month)).forEach(t => { sums[t.category] = (sums[t.category] || 0) + t.amount; });
+  else planRows(month).forEach(r => { sums[r.cat] = r.amount; });
+  if (!Object.keys(sums).length && !spent) return '';
+  const all = Object.entries(sums).filter(([c, v]) => v > 0 && !(data.pieNoFix && isFixed(c))).sort((a,b) => b[1] - a[1]);
+  const total = cents(all.reduce((s,x) => s + x[1], 0));
+  const parts = all.length > 6 ? [...all.slice(0,5), ['Rest (' + (all.length - 5) + ')', all.slice(5).reduce((s,x) => s + x[1], 0)]] : all;
+  const colors = ['#c9a96e','#6a8fa8','#c47a72','#7ab58a','#a08fd0', '#8a8680'];
+  const C = 2 * Math.PI * 40;
+  let at = 0;
+  const arcs = parts.map(([c, v], i) => {
+    const len = v / total * C, gap = parts.length > 1 ? Math.min(1.5, len / 2) : 0;
+    const out = `<circle cx="60" cy="60" r="40" fill="none" stroke="${colors[i]}" stroke-width="24" stroke-dasharray="${len - gap} ${C - len + gap}" stroke-dashoffset="${-at}" transform="rotate(-90 60 60)"/>`;
+    at += len; return out;
+  }).join('');
+  return `<div class="pie-box">
+    <div class="plan-toggle" style="margin-bottom:4px">
+      <button class="plan-btn ${spent ? '' : 'active'}" onclick="setPie('pieMode','plan')">Geplant</button>
+      <button class="plan-btn ${spent ? 'active' : ''}" onclick="setPie('pieMode','spent')">Ausgegeben</button>
+    </div>
+    <label class="plan-check"><input type="checkbox" ${data.pieNoFix ? 'checked' : ''} onchange="setPie('pieNoFix',this.checked)"> Ohne Fixes</label>
+    ${total ? `<div class="pie-row"><svg viewBox="0 0 120 120" role="img" aria-label="Anteile der Ausgaben">${arcs}</svg>
+      <div class="pie-legend">${parts.map(([c, v], i) => `<div><i style="background:${colors[i]}"></i><span>${esc(c)}</span><b>${Math.round(v / total * 100)} %</b><small>${fmtAbs(v)}</small></div>`).join('')}</div></div>
+      <div class="plan-meta" style="margin-top:10px"><span>Zusammen</span><span>${fmtAbs(total)}</span></div>`
+    : `<div class="empty-state">${spent ? 'In diesem Monat ist noch nichts ausgegeben.' : 'Ohne Fixes bleibt hier nichts übrig.'}</div>`}
+  </div>`;
 }
 function monthHTML(month) {
   const rows = planRows(month);
@@ -1239,9 +1377,10 @@ function showPlanModal(cat, kind = 'expense') {
   const cats = cat ? [cat] : data.categories[kind];
   sel.innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   sel.disabled = !!cat;
-  sel.onchange = () => { document.getElementById('planWeekly').checked = data.planWeekly.includes(sel.value); };
+  sel.onchange = () => { document.getElementById('planWeekly').checked = data.planWeekly.includes(sel.value); document.getElementById('planFixed').checked = isFixed(sel.value); };
   sel.onchange();
   document.getElementById('planWeeklyRow').style.display = income ? 'none' : '';
+  document.getElementById('planFixedRow').style.display = income ? 'none' : '';
   document.getElementById('planDailyRow').style.display = income ? '' : 'none';
   document.getElementById('planDaily').checked = !!(income && now && now.daily);
   const amount = document.getElementById('planAmount');
@@ -1287,6 +1426,7 @@ function savePlan(scope) {
   const weekly = document.getElementById('planWeekly').checked;
   data.planWeekly = data.planWeekly.filter(c => c !== cat);
   if (weekly) data.planWeekly.push(cat);
+  data.fixedCats[cat] = document.getElementById('planFixed').checked;
   donePlan();
 }
 function stopPlan() {
@@ -1306,17 +1446,40 @@ function stopPlan() {
 function donePlan() { saveData(); closeModal('modalAddPlan'); renderPlanning(); renderOverview(); }
 
 // ─── EINKAUFSLISTE ────────────────────────────────────────────────────────
-function addShoppingItem() {
-  const name  = document.getElementById('shopName').value.trim();
-  const price = parseFloat(document.getElementById('shopPrice').value) || 0;
-  const cat   = document.getElementById('shopCat').value.trim();
-  if (!name) { alert('Bitte Artikel eingeben'); return; }
+// shopping: { id, name, qty, price (pro Stück), cat, checked }
+// pantry:   { id, name, cat }   fehlt = steht gerade auf der Einkaufsliste
+// prices[name klein] = zuletzt eingegebener Einzelpreis
+let shopView = 'list', pantryEdit = false, itemEdit = null;
+const $id = i => document.getElementById(i);
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const qtyOf = i => i.qty || 1;
+const lineSum = i => cents(qtyOf(i) * (i.price || 0));
+const fmtQty = q => String(q).replace('.', ',');
+function priceFor(name) { return data.prices[name.trim().toLowerCase()] || 0; }
+function rememberPrice(name, price) { if (price > 0) data.prices[name.trim().toLowerCase()] = price; }
+function groupBy(items) {
+  const g = {};
+  items.forEach(i => { (g[i.cat || 'Sonstiges'] = g[i.cat || 'Sonstiges'] || []).push(i); });
+  return Object.entries(g);
+}
 
-  data.shopping.push({ id: uid(), name, price, cat, checked: false });
+function putOnList(name, qty, price, cat) {
+  const open = data.shopping.find(s => !s.checked && same(s.name, name));
+  const known = data.pantry.find(p => same(p.name, name));
+  if (open) { open.qty = qtyOf(open) + (qty || 1); if (price) open.price = price; }
+  else data.shopping.push({ id: uid(), name: known ? known.name : name, qty: qty || 1, price: price || priceFor(name), cat: cat || (known ? known.cat : ''), checked: false });
+  rememberPrice(name, price);
+}
+function suggestPrice() {
+  const p = priceFor($id('shopName').value);
+  if (p && !$id('shopPrice').value) $id('shopPrice').value = p;
+}
+function addShoppingItem() {
+  const name = $id('shopName').value.trim();
+  if (!name) { alert('Bitte Artikel eingeben'); return; }
+  putOnList(name, parseFloat($id('shopQty').value), parseFloat($id('shopPrice').value));
   saveData();
-  document.getElementById('shopName').value = '';
-  document.getElementById('shopPrice').value = '';
-  document.getElementById('shopCat').value = '';
+  ['shopName','shopQty','shopPrice'].forEach(i => { $id(i).value = ''; });
   renderShopping();
 }
 
@@ -1324,51 +1487,161 @@ function toggleShoppingItem(id) {
   const item = data.shopping.find(s => s.id === id);
   if (item) { item.checked = !item.checked; saveData(); renderShopping(); }
 }
-
 function deleteShoppingItem(id) {
   data.shopping = data.shopping.filter(s => s.id !== id);
   saveData(); renderShopping();
 }
-
 function clearCheckedItems() {
   data.shopping = data.shopping.filter(s => !s.checked);
   saveData(); renderShopping();
 }
 
-function renderShopping() {
-  const list = document.getElementById('shoppingList');
-  if (!data.shopping.length) {
-    list.innerHTML = '<div class="empty-state">Einkaufsliste ist leer</div>';
-    document.getElementById('shopTotal').textContent = '€ 0,00';
-    return;
+function setShopView(v) { shopView = v; pantryEdit = false; renderShopping(); }
+function togglePantryEdit() { pantryEdit = !pantryEdit; renderShopping(); }
+function togglePantry(id) {
+  const p = data.pantry.find(x => x.id === id);
+  if (!p) return;
+  if (pantryEdit) { showItem('pantry', id); return; }
+  if (data.shopping.some(s => same(s.name, p.name))) data.shopping = data.shopping.filter(s => !same(s.name, p.name));
+  else putOnList(p.name, 1, 0, p.cat);
+  saveData(); renderShopping();
+}
+
+// Artikel ändern, auf der Liste oder im Vorrat
+function showItem(kind, id) {
+  const it = id ? data[kind].find(x => x.id === id) : null;
+  itemEdit = { kind, id: it ? id : null };
+  $id('itemTitle').textContent = it ? 'Artikel ändern' : 'Neu im Vorrat';
+  $id('itemName').value = it ? it.name : '';
+  $id('itemQty').style.display = kind === 'pantry' ? 'none' : '';
+  $id('itemQty').value = it && kind === 'shopping' ? qtyOf(it) : '';
+  $id('itemPrice').value = it ? ((kind === 'pantry' ? priceFor(it.name) : it.price) || '') : '';
+  $id('itemCat').value = it ? it.cat || '' : '';
+  $id('itemCats').innerHTML = [...new Set([...data.pantry, ...data.shopping].map(x => x.cat).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
+  $id('itemDelete').style.display = it ? '' : 'none';
+  $id('modalItem').classList.add('show');
+}
+function saveItem() {
+  const { kind, id } = itemEdit;
+  const name = $id('itemName').value.trim(), cat = $id('itemCat').value.trim(), price = parseFloat($id('itemPrice').value) || 0;
+  if (!name) { alert('Bitte Artikel eingeben'); return; }
+  if (kind === 'pantry') {
+    if (data.pantry.some(p => p.id !== id && same(p.name, name))) { alert('Den Artikel gibt es im Vorrat schon.'); return; }
+    if (id) {
+      const p = data.pantry.find(x => x.id === id);
+      data.shopping.filter(s => same(s.name, p.name)).forEach(s => { s.name = name; s.cat = cat; if (price) s.price = price; });
+      p.name = name; p.cat = cat;
+    } else data.pantry.push({ id: uid(), name, cat });
+  } else {
+    const it = data.shopping.find(x => x.id === id);
+    if (it) { it.name = name; it.cat = cat; it.price = price; it.qty = parseFloat($id('itemQty').value) || 1; }
   }
+  rememberPrice(name, price);
+  saveData(); closeModal('modalItem'); renderShopping();
+}
+function deleteItem() {
+  const { kind, id } = itemEdit;
+  if (kind === 'pantry' && !confirm('Artikel aus dem Vorrat löschen?')) return;
+  data[kind] = data[kind].filter(x => x.id !== id);
+  saveData(); closeModal('modalItem'); renderShopping();
+}
 
-  // Group by category
-  const groups = {};
-  data.shopping.forEach(item => {
-    const g = item.cat || 'Sonstiges';
-    if (!groups[g]) groups[g] = [];
-    groups[g].push(item);
+// Ganze Liste einfügen
+function showPaste() { $id('pasteText').value = ''; $id('modalPaste').classList.add('show'); }
+function parseList(text) {
+  let cat = '';
+  const out = [];
+  text.split(/\r?\n/).forEach(line => {
+    line = line.trim();
+    if (!line) return;
+    const m = line.match(/^([^:;]+):\s*(.*)$/);
+    if (m) { cat = m[1].trim(); line = m[2]; }
+    line.split(';').forEach(part => {
+      part = part.replace(/^[\s\-–•*☐□]+/, '').trim();
+      const q = part.match(/^(\d+(?:[.,]\d+)?)\s*[x×]\s*(.+)$/i);
+      const name = q ? q[2].trim() : part;
+      if (name) out.push({ name, cat, qty: q ? parseFloat(q[1].replace(',', '.')) : 1 });
+    });
   });
+  return out;
+}
+function pasteList(where) {
+  const items = parseList($id('pasteText').value);
+  if (!items.length) { alert('Da steht noch kein Artikel.'); return; }
+  let n = 0;
+  items.forEach(i => {
+    if (where === 'list') { putOnList(i.name, i.qty, 0, i.cat); n++; }
+    else if (!data.pantry.some(p => same(p.name, i.name))) { data.pantry.push({ id: uid(), name: i.name, cat: i.cat }); n++; }
+  });
+  saveData(); closeModal('modalPaste');
+  shopView = where; renderShopping();
+  if (n < items.length) alert(`${n} neu, ${items.length - n} gab es schon.`);
+}
 
-  list.innerHTML = Object.entries(groups).map(([cat, items]) => `
+// Einkauf als eine Ausgabe buchen
+function showBooking() {
+  const cart = data.shopping.filter(s => s.checked);
+  if (!cart.length) { alert('Hake zuerst ab, was im Wagen liegt.'); return; }
+  const open = cart.filter(i => !i.price).length;
+  const cats = data.categories.expense, last = data.shopBook;
+  $id('bookInfo').textContent = `${cart.length} Artikel im Wagen${open ? `, ${open} ohne Preis` : ''}. Den Betrag kannst du auf den Kassabon ausbessern.`;
+  $id('bookAmount').value = cents(cart.reduce((s,i) => s + lineSum(i), 0)) || '';
+  $id('bookDesc').value = '';
+  $id('bookCat').innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  $id('bookCat').value = cats.includes(last.cat) ? last.cat : cats.find(c => /lebensmittel|essen|einkauf/i.test(c)) || cats[0];
+  $id('bookAcc').innerHTML = data.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  if (data.accounts.some(a => a.id === last.acc)) $id('bookAcc').value = last.acc;
+  $id('bookDate').value = today();
+  $id('modalBook').classList.add('show');
+}
+function bookShopping() {
+  const amount = cents(parseFloat($id('bookAmount').value) || 0);
+  const category = $id('bookCat').value, accountId = $id('bookAcc').value;
+  if (amount <= 0) { alert('Bitte Betrag eingeben'); return; }
+  if (!category || !accountId) { alert('Bitte Kategorie und Konto wählen'); return; }
+  data.transactions.push({ id: uid(), type: 'expense', amount, desc: $id('bookDesc').value.trim() || 'Einkauf', category, accountId, date: $id('bookDate').value || today() });
+  data.shopBook = { cat: category, acc: accountId };
+  data.shopping = data.shopping.filter(s => !s.checked);
+  saveData(); closeModal('modalBook'); renderAll(); renderShopping();
+}
+
+function renderShopping() {
+  const pantry = shopView === 'pantry';
+  $id('shopViewList').classList.toggle('active', !pantry);
+  $id('shopViewPantry').classList.toggle('active', pantry);
+  $id('shopListView').style.display = pantry ? 'none' : '';
+  $id('shopPantryView').style.display = pantry ? '' : 'none';
+
+  $id('pantryEditBtn').textContent = pantryEdit ? 'Fertig' : 'Bearbeiten';
+  $id('pantryHint').textContent = pantryEdit ? 'Artikel antippen, um ihn zu ändern oder zu löschen.' : 'Antippen, was fehlt. Es steht dann auf der Einkaufsliste.';
+  $id('pantryList').innerHTML = data.pantry.length ? groupBy(data.pantry).map(([cat, items]) => `
+    <div class="shop-head">${esc(cat)}</div>
+    <div class="pantry-chips">${items.map(p => {
+      const miss = data.shopping.some(s => same(s.name, p.name));
+      return `<button class="pantry-chip ${miss ? 'miss' : ''} ${pantryEdit ? 'edit' : ''}" aria-pressed="${miss}" onclick="togglePantry('${esc(p.id)}')">${miss ? '✓ ' : ''}${esc(p.name)}</button>`;
+    }).join('')}</div>`).join('') : '<div class="empty-state">Der Vorrat ist noch leer. Mit „Liste einfügen“ geht es am schnellsten.</div>';
+
+  $id('shopNames').innerHTML = data.pantry.map(p => `<option value="${esc(p.name)}">`).join('');
+  $id('shoppingList').innerHTML = data.shopping.length ? groupBy(data.shopping).map(([cat, items]) => `
     <div style="margin-bottom:8px">
-      <div style="font-size:0.75em;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;padding:8px 0 4px">${cat}</div>
+      <div class="shop-head">${esc(cat)}</div>
       ${items.map(item => `
         <div class="shopping-item">
-          <button class="shop-check ${item.checked?'checked':''}" onclick="toggleShoppingItem('${item.id}')">
-            ${item.checked?'✓':''}
+          <button class="shop-check ${item.checked?'checked':''}" aria-label="Im Wagen" onclick="toggleShoppingItem('${esc(item.id)}')">${item.checked?'✓':''}</button>
+          <button class="shop-text tap" onclick="showItem('shopping','${esc(item.id)}')">
+            <div class="shop-name ${item.checked?'checked':''}">${esc(item.name)}</div>
+            <div class="shop-sub">${item.price ? `${fmtQty(qtyOf(item))} × ${fmtAbs(item.price)}` : `${fmtQty(qtyOf(item))} × Preis?`}</div>
           </button>
-          <div class="shop-text">
-            <div class="shop-name ${item.checked?'checked':''}">${item.name}</div>
-          </div>
-          ${item.price ? `<div class="shop-price">${fmtAbs(item.price)}</div>` : ''}
-          <button class="shop-delete" onclick="deleteShoppingItem('${item.id}')">×</button>
+          ${item.price ? `<div class="shop-price">${fmtAbs(lineSum(item))}</div>` : ''}
+          <button class="shop-delete" aria-label="Entfernen" onclick="deleteShoppingItem('${esc(item.id)}')">×</button>
         </div>`).join('')}
-    </div>`).join('');
+    </div>`).join('') : '<div class="empty-state">Einkaufsliste ist leer</div>';
 
-  const total = data.shopping.filter(s=>!s.checked).reduce((s,i)=>s+i.price,0);
-  document.getElementById('shopTotal').textContent = fmtAbs(total);
+  const sum = l => cents(l.reduce((s,i) => s + lineSum(i), 0));
+  $id('shopTotal').textContent = fmtAbs(sum(data.shopping));
+  $id('shopCart').textContent = fmtAbs(sum(data.shopping.filter(s => s.checked)));
+  const open = data.shopping.filter(s => !s.price).length;
+  $id('shopNote').textContent = open ? `${open} ${open === 1 ? 'Artikel hat' : 'Artikel haben'} noch keinen Preis. Artikel antippen zum Eintragen.` : '';
 }
 
 // ─── AUSWERTUNG ──────────────────────────────────────────────────────────
